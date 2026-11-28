@@ -17,3 +17,5 @@ flutter:
       android:
         package: com.coursepack.file_io
         pluginClass: CoursepackFileIoPlugin
+      windows:
+        pluginClass: CoursepackFileIoPlugin

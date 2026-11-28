@@ -229,3 +229,46 @@ jobs:
           path: apps/player/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+  generator_windows:
+    name: Licence Generator Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Windows runner
+        shell: pwsh
+        run: |
+          flutter create --platforms=windows --project-name=coursepack_generator `
+            "$env:RUNNER_TEMP/generator-platform-seed"
+          Copy-Item -Recurse -Force `
+            "$env:RUNNER_TEMP/generator-platform-seed/windows" ./windows
+
+      - name: Dependencies
+        shell: pwsh
+        run: flutter pub get
+
+      - name: Analyse
+        shell: pwsh
+        run: flutter analyze --no-pub --no-fatal-infos
+
+      - name: Test
+        shell: pwsh
+        run: flutter test
+
+      - name: Build Windows executable
+        shell: pwsh
+        run: flutter build windows --release
+
+      - name: Upload generator Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoursePack-Generator-Windows
+          path: build/windows/x64/runner/Release/coursepack_generator.exe
+          if-no-files-found: error
+          retention-days: 30
