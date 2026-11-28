@@ -22,3 +22,4 @@ analyzer:
   exclude:
     - packages/*/test/**
     - apps/**
+    - tools/**
