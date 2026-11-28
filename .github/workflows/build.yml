@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 # Expose the signing secrets as workflow-level env so their presence can be
 # tested in step `if:` conditions (the `secrets` context is not allowed
@@ -255,7 +255,19 @@ jobs:
 
       - name: Analyse
         shell: pwsh
-        run: flutter analyze --no-pub --no-fatal-infos
+        run: |
+          flutter analyze --no-pub --no-fatal-infos 2>&1 | Tee-Object -Variable analyzeOut
+          $analyzeOut | Out-File -Encoding utf8 "$env:GITHUB_WORKSPACE/gen_analyze.log"
+
+      - name: Push diagnostic log
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.email "ci@example.com"
+          git config user.name "CI Diag"
+          if (Test-Path gen_analyze.log) { git add gen_analyze.log }
+          git commit -m "gen analyze diag" --allow-empty
+          git push --force origin HEAD:refs/heads/ci-diag-log
 
       - name: Test
         shell: pwsh
@@ -263,7 +275,20 @@ jobs:
 
       - name: Build Windows executable
         shell: pwsh
-        run: flutter build windows --release
+        run: |
+          flutter build windows --release 2>&1 | Tee-Object -Variable buildOut
+          $buildOut | Out-File -Encoding utf8 "$env:GITHUB_WORKSPACE/gen_build.log"
+
+      - name: Push diagnostic log
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.email "ci@example.com"
+          git config user.name "CI Diag"
+          if (Test-Path gen_build.log) { git add gen_build.log }
+          if (Test-Path gen_analyze.log) { git add gen_analyze.log }
+          git commit -m "gen build diag" --allow-empty
+          git push --force origin HEAD:refs/heads/ci-diag-log
 
       - name: Upload generator Windows executable
         uses: actions/upload-artifact@v4
