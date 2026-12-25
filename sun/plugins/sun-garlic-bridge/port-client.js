@@ -82,14 +82,24 @@ export async function readVerifiedResponse(portDir, id) {
   return { id: String(id), ...parsed, actual, verified, dir };
 }
 
-// Sync the port via the local git checkout. Shell-free; repo/branch come from config.
+// Best-effort sync via the local Student- git checkout. Never pushes to any
+// other repo, and never fails the ticket creation when git is unavailable.
 export async function gitSync(portDir, { branch, message = 'SUN port sync', git = 'git' } = {}) {
   const cwd = join(portDir, '..');
-  await exec(git, ['add', 'port'], { cwd });
-  const status = await exec(git, ['diff', '--cached', '--name-only'], { cwd });
-  if (!status.stdout.trim()) return { committed: false };
-  await exec(git, ['commit', '-m', message], { cwd });
-  const pushArgs = ['push', 'origin', `HEAD:${branch}`];
-  await exec(git, pushArgs, { cwd });
-  return { committed: true, files: status.stdout.trim().split('\n') };
+  try {
+    const inside = await exec(git, ['rev-parse', '--is-inside-work-tree'], { cwd });
+    if (inside.stdout.trim() !== 'true') return { committed: false, reason: 'not a git checkout' };
+    const remote = await exec(git, ['remote', 'get-url', 'origin'], { cwd });
+    if (!/whtsel\/Student-(\.git)?\s*$/i.test(remote.stdout.trim())) {
+      return { committed: false, reason: 'origin is not whtsel/Student-' };
+    }
+    await exec(git, ['add', 'port'], { cwd });
+    const status = await exec(git, ['diff', '--cached', '--name-only'], { cwd });
+    if (!status.stdout.trim()) return { committed: false };
+    await exec(git, ['commit', '-m', message], { cwd });
+    await exec(git, ['push', 'origin', `HEAD:${branch}`], { cwd });
+    return { committed: true, files: status.stdout.trim().split('\n') };
+  } catch (err) {
+    return { committed: false, reason: err.message?.slice(0, 200) || String(err) };
+  }
 }

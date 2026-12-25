@@ -1,0 +1,82 @@
+<#
+.SYNOPSIS
+  One-click installer for the SUN <-> Garlic 9B bridge update.
+  Run Install-Garlic.cmd (or this script) after extracting the update zip.
+#>
+param(
+  [string]$SunRoot = 'C:\Users\Selorm\Desktop\SUN'
+)
+
+$ErrorActionPreference = 'Stop'
+$UpdateRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$dshCmd = Join-Path $SunRoot 'engine\node_modules\.bin\dsh.cmd'
+
+if (-not (Test-Path $dshCmd)) {
+  throw "SUN engine not found at $dshCmd. Extract SUN_Copy.zip into $SunRoot first, then run this installer again."
+}
+
+function Copy-Tree($From, $To) {
+  $parent = Split-Path -Parent $To
+  New-Item -ItemType Directory -Force -Path $parent | Out-Null
+  Copy-Item -Path $From -Destination $To -Recurse -Force
+}
+
+Write-Host '[1/5] Copying sun-garlic-bridge plugin...'
+Copy-Tree (Join-Path $UpdateRoot 'sun\plugins\sun-garlic-bridge') (Join-Path $SunRoot 'plugins\sun-garlic-bridge')
+
+Write-Host '[2/5] Copying Garlic overlay, port, SunPing and notes...'
+Copy-Item (Join-Path $UpdateRoot 'sun\garlic-overlay.patch.yml') (Join-Path $SunRoot 'garlic-overlay.patch.yml') -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $SunRoot 'port') | Out-Null
+Copy-Item (Join-Path $UpdateRoot 'port\*') (Join-Path $SunRoot 'port') -Recurse -Force
+Copy-Tree (Join-Path $UpdateRoot 'sunping') (Join-Path $SunRoot 'sunping')
+Copy-Item (Join-Path $UpdateRoot 'sun\INTEGRATION-NOTES.md') (Join-Path $SunRoot 'INTEGRATION-NOTES.md') -Force
+
+Write-Host '[3/5] Updating profile package.json...'
+$profilePkg = Join-Path $SunRoot 'dsh-home\profiles\sun\package.json'
+$pkg = Get-Content $profilePkg -Raw | ConvertFrom-Json
+$dep = '@local/sun-garlic-bridge'
+if (-not $pkg.dependencies.PSObject.Properties[$dep]) {
+  $pkg.dependencies | Add-Member -NotePropertyName $dep -NotePropertyValue 'link:C:/Users/Selorm/Desktop/SUN/plugins/sun-garlic-bridge'
+}
+if ($pkg.dsh.profile.bundles -notcontains $dep) {
+  $pkg.dsh.profile.bundles += $dep
+}
+$json = $pkg | ConvertTo-Json -Depth 10
+[System.IO.File]::WriteAllText($profilePkg, $json, (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host '[4/5] Writing Start SUN (Garlic).cmd launcher...'
+$launcher = @'
+@echo off
+setlocal
+title SUN - Garlic 9B (offline)
+set "SUN_ROOT=%~dp0"
+set "DSH_HOME=%SUN_ROOT%dsh-home"
+set "DSH_PROFILE=sun"
+for %%V in (DSH_PROFILE_DIR DSH_SESSION_ID DSH_WEB_URL DSH_SHELL AUTO_AGENT_POOL_MODE AUTO_AGENT_POOL_PORT) do set "%%V="
+cd /d "%SUN_ROOT%Workspace"
+echo Starting SUN with Garlic 9B overlay on http://127.0.0.1:3081 ...
+echo Keep this window open while using SUN.
+call "%SUN_ROOT%engine\node_modules\.bin\dsh.cmd" --profile sun --port 3081 --patch "%SUN_ROOT%garlic-overlay.patch.yml"
+if errorlevel 1 (
+  echo.
+  echo [ERROR] SUN could not start. Check the console output above.
+  pause
+)
+endlocal
+'@
+[System.IO.File]::WriteAllText((Join-Path $SunRoot 'Start SUN (Garlic).cmd'), $launcher, (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host '[5/5] Linking profile dependencies (best effort)...'
+try {
+  & $dshCmd plugin --profile sun install
+} catch {
+  Write-Warning "Profile dependency install did not finish: $($_.Exception.Message)"
+  Write-Warning 'Run manually if needed: dsh plugin --profile sun install'
+}
+
+Write-Host ''
+Write-Host 'DONE. Next steps:'
+Write-Host '  1. On the PS4, open Garlic 9B and press L3 so it shows API · 172.20.10.2:8080'
+Write-Host '  2. Double-click "Start SUN (Garlic).cmd" in' $SunRoot
+Write-Host '  3. In SUN select "PS4 Garlic 9B (offline)" and try a small task'
+Write-Host '  4. Do not touch the PS4 chat/keyboard/voice/Python while SUN is running'

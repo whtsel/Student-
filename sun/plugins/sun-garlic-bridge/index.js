@@ -5,8 +5,8 @@ import { gitSync, pendingTicketIds, readVerifiedResponse, writeTicket } from './
 export const name = 'sun-garlic-bridge';
 export const inject = ['tools'];
 
-// port/ lives in the Student- git checkout so gitSync can commit and push tickets.
-const DEFAULT_PORT = 'C:\\Users\\Selorm\\Desktop\\Student-\\port';
+// port/ lives beside SUN on the laptop; gitSync pushes only if a Student- checkout is present.
+const DEFAULT_PORT = 'C:\\Users\\Selorm\\Desktop\\SUN\\port';
 const DEFAULT_WORKSPACE = 'C:\\Users\\Selorm\\Desktop\\SUN\\Workspace';
 const DEFAULT_BRANCH = 'arena/f87fb875-student';
 
@@ -25,8 +25,8 @@ export function createBridge(config = {}) {
       while ((await pendingTicketIds(portDir)).includes(String(nextId))) nextId++;
       const id = String(nextId++);
       const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace });
-      await gitSync(portDir, { branch, message: `SUN port: open help ticket #${id}` });
-      return { id, path, ping: `handle sun-port #${id}` };
+      const sync = await gitSync(portDir, { branch, message: `SUN port: open help ticket #${id}` });
+      return { id, path, synced: sync.committed, ping: `handle sun-port #${id}` };
     },
     async checkResponse(id) {
       return readVerifiedResponse(portDir, id);
