@@ -12,6 +12,7 @@
 #>
 param(
   [string[]]$Approve = @(),
+  [switch]$ApproveAll,
   [string]$PortDir = $PSScriptRoot
 )
 
@@ -48,6 +49,15 @@ foreach ($f in $tickets) {
   if ($approved) { $allApproved += $f.BaseName }
 }
 Write-Output ''
+
+# One-command whole-batch approval after reviewing the sheet above.
+# Still an explicit manual action: nothing is sent until this is run.
+if ($ApproveAll) {
+  foreach ($f in $tickets) {
+    $raw = Get-Content $f.FullName -Raw
+    if ($raw -match '(?m)^Approved by owner: pending\s*$') { $Approve += $f.BaseName }
+  }
+}
 
 $newlyApproved = @()
 foreach ($id in $Approve) {
