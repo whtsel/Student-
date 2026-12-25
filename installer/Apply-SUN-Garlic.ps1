@@ -27,6 +27,13 @@ function Copy-Tree($From, $To) {
 
 Write-Host '[1/5] Copying sun-garlic-bridge plugin...'
 Copy-Tree (Join-Path $UpdateRoot 'sun\plugins\sun-garlic-bridge') (Join-Path $SunRoot 'plugins\sun-garlic-bridge')
+# SUN's local plugins use their own node_modules; give the bridge the same
+# resolvable @deepseek-ai/* packages so defineTool imports do not fail.
+$wbModules = Join-Path $SunRoot 'plugins\sun-workbench\node_modules'
+$bridgeModules = Join-Path $SunRoot 'plugins\sun-garlic-bridge\node_modules'
+if ((Test-Path $wbModules) -and -not (Test-Path (Join-Path $bridgeModules '@deepseek-ai\dsh-tools'))) {
+  Copy-Item $wbModules $bridgeModules -Recurse -Force
+}
 
 Write-Host '[2/5] Merging Garlic settings into profile cordis.patch.yml, copying port and notes...'
 $homePatch = Join-Path $SunRoot 'dsh-home\profiles\sun\cordis.patch.yml'
