@@ -4,6 +4,7 @@ title SUN - AI Agent
 set "SUN_ROOT=%~dp0"
 set "DSH_HOME=%SUN_ROOT%dsh-home"
 set "DSH_PROFILE=sun"
+set "NODE_OPTIONS=--require=%SUN_ROOT%installer\garlic-fetch-preload.cjs %NODE_OPTIONS%"
 for %%V in (DSH_PROFILE_DIR DSH_SESSION_ID DSH_WEB_URL DSH_SHELL AUTO_AGENT_POOL_MODE AUTO_AGENT_POOL_PORT) do set "%%V="
 cd /d "%SUN_ROOT%Workspace"
 if not exist "%SUN_ROOT%engine\node_modules\.bin\dsh.cmd" (

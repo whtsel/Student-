@@ -191,6 +191,15 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   `cordis.patch.yml` / `garlic-overlay.patch.yml`, applied on existing installs
   with `installer/Apply-Garlic-Timeout.ps1`. Combined with `retryPolicy` and
   early compaction (16K), long runs no longer die at the 5-minute mark.
+- Second timeout layer surfaced: `Node.js fetch timed out waiting for response
+  headers; configure a matching undici fetch and fetchOptions.dispatcher with an
+  Agent whose headersTimeout is at least the SDK timeout.` Node's built-in
+  `fetch` uses undici's 300000ms `headersTimeout` default, aborting before
+  Garlic even starts streaming headers. Fix: ship `undici@7.19.1` (MIT) and
+  `installer/garlic-fetch-preload.cjs`, loaded via `NODE_OPTIONS=--require=...`
+  in `Start SUN.cmd`, calling `setGlobalDispatcher(new Agent({ headersTimeout:
+  1800000, bodyTimeout: 1800000, connectTimeout: 60000 }))`. Applied on existing
+  installs by `installer/Apply-Garlic-Fetch.ps1`.
 
 ## Still to do
 
