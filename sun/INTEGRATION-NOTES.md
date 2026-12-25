@@ -173,3 +173,9 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   jitter when idle) and ships as one-click `Start SunPing (Dynamic).cmd`.
 - Approval check, allowlist, focus/idle, cooldown state, and `sunping.stop`
   kill switch all remain enforced.
+- Added `port/Sync-Port.ps1` + one-click `Start Port Sync.cmd`: dynamic watcher
+  that pulls `responses/<id>/` bundles listed in `port/manifests/<id>.json`
+  from the repo branch into `SUN\port\responses\<id>\`. With auto-approval,
+  SunPing, and Port Sync all running, the Garlic ↔ help loop needs no per-ticket
+  manual copy or approval; kill switches are `sunping.stop`,
+  `auto-approve.stop`, and `sync.stop`.

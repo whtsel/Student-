@@ -1,0 +1,6 @@
+SunPing dynamic watch: active
+Ticket: #2
+Confirmed UTC time: 2026-12-25T03:58:10Z
+Dynamic cooldown: 1 min while a ticket is waiting, then 2..15 min as deferrals accumulate.
+Dynamic check interval: 20s while tickets are waiting, 20..240s when idle.
+Kill switches: sunping\sunping.stop (typing), port\auto-approve.stop (new approvals), port\sync.stop (response sync).

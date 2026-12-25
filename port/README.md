@@ -9,9 +9,15 @@ directory is the port. Everything here is plain UTF-8 text or attached files.
 Auto-approval is **ON by default** because Garlic 9B needs frequent outside help.
 
 1. Garlic calls `sun_garlic_ask` → SUN writes a bounded ticket marked `Approved by owner: yes`, records it in `approved-batch.json`, and best-effort pushes through the GitHub-backed port.
-2. Owner sends one short ping in Arena (`handle sun-port #<id>`); SunPing allows approved IDs only, with focus/idle/cooldown checks.
-3. Helper answers and uploads bounded code files to `port/responses/<id>/`.
-4. SUN verifies the `sha256` bundle hash and returns only the short summary + file paths to Garlic.
+2. SunPing (`sunping\SunPing.ps1 -Enable -Watch`) sends one short ping in Arena
+   (`handle sun-port #<id>`) with focus/idle/dynamic-cooldown checks.
+3. Helper writes `port/responses/<id>/answer.md` + bounded code files and a
+   file list `port/manifests/<id>.json` to this repo on the current branch.
+4. `port\Sync-Port.ps1` (one-click `Start Port Sync.cmd`) pulls the response
+   bundle into `SUN\port\responses\<id>\` on a dynamic check interval — no
+   manual copy commands.
+5. SUN verifies the `sha256` bundle hash and returns only the short summary +
+   file paths to Garlic.
 
 Kill switch / manual mode:
 - `powershell -File port\approve.ps1 -Auto off` creates `port\auto-approve.stop`; new tickets then stay `Approved by owner: pending` until `-Approve <id>` or `-ApproveAll`.
