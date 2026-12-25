@@ -1,0 +1,5 @@
+SUN port folder: C:\Users\Selorm\Desktop\SUN\port
+Files currently in port\requests at time of check:
+- 1.md (this test ticket)
+Ticket contract: port/README.md
+Response contract: port/responses/<id>/answer.md with sha256 bundle hash
