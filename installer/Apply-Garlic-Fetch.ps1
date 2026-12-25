@@ -1,24 +1,45 @@
 <#
 .SYNOPSIS
-  Installs an undici preload into SUN so Node's global fetch uses a 30-minute
-  headersTimeout/bodyTimeout instead of the 300s default that aborts PS4 Garlic
-  prompt reads. Safe to re-run; no credentials touched.
+  Self-contained fix for Node fetch's 300s headersTimeout on slow PS4 Garlic
+  prompt reads. Downloads undici@7.19.1 (one 372KB tarball), writes the
+  preload script, and adds NODE_OPTIONS to Start SUN.cmd. Safe to re-run.
 #>
 param(
-  [string]$SunRoot = 'C:\Users\Selorm\Desktop\SUN',
-  [string]$InstallerDir = $PSScriptRoot
+  [string]$SunRoot = 'C:\Users\Selorm\Desktop\SUN'
 )
 
 $ErrorActionPreference = 'Stop'
-$undiciSrc = Join-Path $InstallerDir 'undici'
-$preloadSrc = Join-Path $InstallerDir 'garlic-fetch-preload.cjs'
-if (-not (Test-Path $undiciSrc)) { throw "undici package not found: $undiciSrc" }
-if (-not (Test-Path $preloadSrc)) { throw "preload script not found: $preloadSrc" }
+$installerDir = Join-Path $SunRoot 'installer'
+$undiciDir = Join-Path $installerDir 'node_modules\undici'
+New-Item -ItemType Directory -Force -Path $undiciDir | Out-Null
 
-$nodeModules = Join-Path $SunRoot 'installer\node_modules'
-New-Item -ItemType Directory -Force -Path $nodeModules | Out-Null
-Copy-Item $undiciSrc (Join-Path $nodeModules 'undici') -Recurse -Force
-Copy-Item $preloadSrc (Join-Path $SunRoot 'installer\garlic-fetch-preload.cjs') -Force
+if (-not (Test-Path (Join-Path $undiciDir 'package.json'))) {
+  $tgz = Join-Path $env:TEMP 'undici-7.19.1.tgz'
+  $u = 'https://' + 'registry.' + 'npmjs.org/' + 'undici/-/undici-7.19.1.tgz'
+  Invoke-WebRequest -Uri $u -OutFile $tgz -UseBasicParsing
+  & tar.exe -xzf $tgz -C $undiciDir --strip-components=1
+  if ($LASTEXITCODE -ne 0) { throw 'undici extraction failed; ensure tar.exe is available.' }
+  Write-Output ('undici installed: ' + (Test-Path (Join-Path $undiciDir 'index.js')))
+}
+
+$preload = @'
+// Preloaded by Start SUN.cmd via NODE_OPTIONS=--require=...
+// Raises Node/undici fetch headersTimeout & bodyTimeout from 300s to 30 min so
+// slow PS4 Garlic prompt reads are not aborted before response headers arrive.
+try {
+  const { Agent, setGlobalDispatcher } = require('undici');
+  setGlobalDispatcher(new Agent({
+    headersTimeout: 1800000,
+    bodyTimeout: 1800000,
+    connectTimeout: 60000,
+    keepAliveTimeout: 60000,
+  }));
+  console.log('[garlic-fetch] undici headersTimeout/bodyTimeout = 1800000ms');
+} catch (err) {
+  console.warn('[garlic-fetch] undici preload failed:', err.message);
+}
+'@
+[System.IO.File]::WriteAllText((Join-Path $installerDir 'garlic-fetch-preload.cjs'), $preload, (New-Object System.Text.UTF8Encoding($false)))
 
 $launcher = Join-Path $SunRoot 'Start SUN.cmd'
 if (-not (Test-Path $launcher)) { throw "Launcher not found: $launcher" }
@@ -35,4 +56,4 @@ if ($text -notmatch 'garlic-fetch-preload\.cjs') {
 } else {
   Write-Output 'Start SUN.cmd already has undici preload.'
 }
-Write-Output 'undici 30-minute fetch timeout installed. Restart SUN to apply.'
+Write-Output 'Done. Restart SUN to apply the 30-minute fetch timeout.'
