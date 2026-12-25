@@ -66,9 +66,16 @@ if ($patchText -notmatch 'dsh-compaction-tool-result-pruner') {
 # Fixed standing persona so Garlic uses sun_garlic_ask / sun_garlic_status on
 # its own. Static text = byte-stable system prompt = prefix cache stays warm.
 $personaFile = Join-Path $UpdateRoot 'sun\garlic-persona.txt'
-if ((Test-Path $personaFile) -and ($patchText -notmatch 'dsh-system-prompt')) {
+if (Test-Path $personaFile) {
   $personaLines = (Get-Content $personaFile -Raw).TrimEnd() -split "`r?`n" | ForEach-Object { '      ' + $_ }
-  $patchText += "`n`n- id: system-prompt`n  name: '@deepseek-ai/dsh-system-prompt'`n  config:`n    personaPrefix: |-`n" + ($personaLines -join "`n") + "`n"
+  $personaBlock = "- id: system-prompt`n  name: '@deepseek-ai/dsh-system-prompt'`n  config:`n    personaPrefix: |-`n" + ($personaLines -join "`n")
+  if ($patchText -match '(?s)- id: system-prompt\s*\n\s*name: ''@deepseek-ai/dsh-system-prompt''') {
+    $patchText = [regex]::Replace($patchText,
+      "(?s)- id: system-prompt\s*\n\s*name: '@deepseek-ai/dsh-system-prompt'.*?(?=\r?\n- id: |\z)",
+      $personaBlock)
+  } else {
+    $patchText = $patchText.TrimEnd() + "`n`n" + $personaBlock + "`n"
+  }
 }
 [System.IO.File]::WriteAllText($homePatch, $patchText, (New-Object System.Text.UTF8Encoding($false)))
 if (Test-Path $personaFile) { Copy-Item $personaFile (Join-Path $SunRoot 'garlic-persona.txt') -Force }
