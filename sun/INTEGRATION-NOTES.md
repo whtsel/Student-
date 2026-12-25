@@ -92,6 +92,25 @@ The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
 5. `garlic-overlay.patch.yml` — reversible DSH config overlay switching SUN's
    active route to `ps4-garlic` and tuning pruner/compaction for 9B.
 
+## Live findings (2026-12-25, Windows laptop + PS4 10.173.225.98)
+
+- `dsh` installed in `SUN_Copy` does **not** accept `--patch`, despite the
+  published 0.2.2-alpha.2 CLI listing it. Therefore Garlic settings are merged
+  directly into `dsh-home/profiles/sun/cordis.patch.yml` and plain
+  `Start SUN.cmd` is used. The installer now does this merge automatically.
+- PS4 `API · :8080` (no IP) and HTTP `/health` timing out were resolved by fully
+  restarting Garlic; it then showed `API · 10.173.225.98:8080` and returned
+  `200 {"status":"ok","busy":false,"waiting":0}`.
+- The `context X / 65k` counter on Garlic's console screen stays near **0 during
+  SUN API runs**. That meter reflects the console chat screen's own loaded
+  context, not API jobs (which keep separate snapshots in dictation work memory
+  and `/data/garlic_conv*`). Use `usage.prompt_tokens_details.cached_tokens`
+  from SUN/API responses as the cache-health signal instead.
+- First live tool-calling task ("list files and read port/README.md") completed
+  in 4m 15s, with 59.3K tokens of usage. The high usage for a small task points
+  to SUN's full default tool schemas + workspace listing — reinforcing the need
+  for a slim, fixed toolset and `GarlicClient` capping/frozen prefix in the loop.
+
 ## Still to do
 
 - Apply/test on the Windows laptop with the real `engine/node_modules` installed
