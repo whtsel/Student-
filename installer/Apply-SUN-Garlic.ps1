@@ -82,7 +82,7 @@ try {
 
 Write-Host ''
 Write-Host 'DONE. Next steps:'
-Write-Host '  1. On the PS4, open Garlic 9B and press L3 so it shows API · 172.20.10.2:8080'
+Write-Host '  1. On the PS4, open Garlic 9B and press L3 so it shows API · 10.173.225.98:8080'
 Write-Host '  2. Double-click "Start SUN (Garlic).cmd" in' $SunRoot
 Write-Host '  3. In SUN select "PS4 Garlic 9B (offline)" and try a small task'
 Write-Host '  4. Do not touch the PS4 chat/keyboard/voice/Python while SUN is running'

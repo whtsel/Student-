@@ -11,7 +11,7 @@
         displayName: PS4 Garlic 9B (offline)
         apiKeyEnv: PS4_GARLIC_API_KEY
         api: openai-completions
-        baseURL: http://172.20.10.2:8080/v1
+        baseURL: http://10.173.225.98:8080/v1
         retryPolicy:
           mode: normal
           maxRetries: 6

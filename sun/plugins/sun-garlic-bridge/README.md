@@ -19,7 +19,7 @@ provides the interface, hands, internet, durability, and the owner-approved help
 ## Key fact about SUN
 
 SUN's profile already declares a `ps4-garlic` provider at
-`http://172.20.10.2:8080/v1` with model `Qwen3.5-9B` and 65536 context.
+`http://10.173.225.98:8080/v1` with model `Qwen3.5-9B` and 65536 context.
 The overlay switches the default route to it. SUN already ships
 `dsh-compaction-basic`, `dsh-compaction-tool-result-pruner`,
 `dsh-session-persistence-jsonl`, and `dsh-user-approval`; compaction uses the

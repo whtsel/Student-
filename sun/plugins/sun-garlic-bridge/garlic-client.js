@@ -46,7 +46,7 @@ function retryAfterMs(response) {
 
 export class GarlicClient {
   constructor(opts = {}) {
-    this.baseURL = (opts.baseURL || 'http://172.20.10.2:8080').replace(/\/+$/, '');
+    this.baseURL = (opts.baseURL || 'http://10.173.225.98:8080').replace(/\/+$/, '');
     this.model = opts.model || 'Qwen3.5-9B';
     this.apiKey = opts.apiKey || '';
     this.system = String(opts.system ?? '');

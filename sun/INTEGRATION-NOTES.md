@@ -25,7 +25,7 @@ ps4-garlic:
   displayName: PS4 Garlic
   apiKeyEnv: PS4_GARLIC_API_KEY
   api: openai-completions
-  baseURL: http://172.20.10.2:8080/v1
+  baseURL: http://10.173.225.98:8080/v1
   models:
     - id: Qwen3.5-9B
       name: Qwen3.5-9B
@@ -96,5 +96,5 @@ The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
 
 - Apply/test on the Windows laptop with the real `engine/node_modules` installed
   and `DSH_HOME` pointing at `SUN/dsh-home`.
-- Live PS4 test (172.20.10.2:8080) measuring `cached_tokens` and step times.
+- Live PS4 test (10.173.225.98:8080) measuring `cached_tokens` and step times.
 - SunPing tray helper (optional, human-pace auto-ping into Arena chat).
