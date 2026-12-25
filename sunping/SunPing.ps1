@@ -44,7 +44,10 @@ if (Test-KillSwitch) { exit 0 }
 
 $state = @{}
 if (Test-Path $StateFile) {
-  try { $state = Get-Content $StateFile -Raw | ConvertFrom-Json } catch { $state = @{} }
+  try {
+    $loaded = Get-Content $StateFile -Raw | ConvertFrom-Json
+    foreach ($prop in $loaded.PSObject.Properties) { $state[$prop.Name] = $prop.Value }
+  } catch { $state = @{} }
 }
 function Save-State {
   $state | ConvertTo-Json -Depth 4 | Set-Content $StateFile -Encoding UTF8
@@ -69,7 +72,7 @@ function Get-DynamicCooldown([string[]]$Waiting) {
   if ($CooldownMinutes -gt 0) { return $CooldownMinutes }
   if ($Waiting.Count -gt 0) { return 1.0 }
   $deferrals = 0
-  try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
+  try { $deferrals = [int]$state['deferrals'] } catch { $deferrals = 0 }
   return [math]::Min(15.0, 2.0 + ($deferrals * 2.0))
 }
 
@@ -77,7 +80,7 @@ function Get-DynamicCooldown([string[]]$Waiting) {
 function Get-DynamicCheckSeconds([string[]]$Waiting) {
   if ($Waiting.Count -gt 0) { return $MinCheckSeconds }
   $deferrals = 0
-  try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
+  try { $deferrals = [int]$state['deferrals'] } catch { $deferrals = 0 }
   $secs = [math]::Min($MaxCheckSeconds, $MinCheckSeconds + ($deferrals * 30))
   $rand = [Random]::new()
   return [int][math]::Max($MinCheckSeconds, $secs + $rand.Next(-5, 6))
@@ -126,10 +129,10 @@ function Invoke-SunPingOnce([string]$Candidate) {
     return 2
   }
 
-  $waiting = Get-WaitingTickets
+  $waiting = @(Get-WaitingTickets)
   $limit = Get-DynamicCooldown $waiting
   $lastSent = $null
-  try { $lastSent = $state.lastSent } catch { $lastSent = $null }
+  try { $lastSent = $state['lastSent'] } catch { $lastSent = $null }
   if ($lastSent) {
     $elapsed = (Get-Date) - [datetime]::Parse([string]$lastSent)
     if ($elapsed.TotalMinutes -lt $limit) {
@@ -143,8 +146,8 @@ function Invoke-SunPingOnce([string]$Candidate) {
   $idleMs = [SunPingWin]::IdleMs()
   if ($title -notlike "*$WindowTitle*" -or $idleMs -lt ($IdleSeconds * 1000)) {
     $deferrals = 0
-    try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
-    $state.deferrals = $deferrals + 1
+    try { $deferrals = [int]$state['deferrals'] } catch { $deferrals = 0 }
+    $state['deferrals'] = $deferrals + 1
     Save-State
     Write-Output "SunPing deferred: foreground='$title', idle=$([math]::Round($idleMs / 1000, 1))s; next dynamic check ~$(Get-DynamicCheckSeconds $waiting)s."
     return 1
@@ -160,9 +163,9 @@ function Invoke-SunPingOnce([string]$Candidate) {
   }
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 
-  $state.lastSent = (Get-Date).ToString('o')
-  $state.message = $Candidate
-  $state.deferrals = 0
+  $state['lastSent'] = (Get-Date).ToString('o')
+  $state['message'] = $Candidate
+  $state['deferrals'] = 0
   Save-State
   Write-Output "SunPing sent: $Candidate"
   return 0
@@ -177,10 +180,10 @@ if (-not $Watch) {
 Write-Output 'SunPing watch started (dynamic timing, Ctrl+C to stop).'
 while ($true) {
   if (Test-KillSwitch) { exit 0 }
-  $waiting = Get-WaitingTickets
+  $waiting = @(Get-WaitingTickets)
   if ($waiting.Count -gt 0) {
     $lastMsg = ''
-    try { $lastMsg = [string]$state.message } catch { $lastMsg = '' }
+    try { $lastMsg = [string]$state['message'] } catch { $lastMsg = '' }
     $candidate = $waiting | Where-Object { ("handle sun-port #$_") -ne $lastMsg } | Select-Object -First 1
     if ($candidate) {
       $rc = Invoke-SunPingOnce ("handle sun-port #$candidate")
