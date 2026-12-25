@@ -2,15 +2,24 @@
 .SYNOPSIS
   Optional, off-by-default helper that types a short approved SUN port ping into
   the open Arena chat at a human pace. Never sends arbitrary text or credentials.
+
+  Cooldown and check timing are DYNAMIC by default: short while an approved
+  ticket is waiting for help, backing off gradually when idle (capped at 15 min).
+  Pass -CooldownMinutes to force a fixed value if you ever want one.
+
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\SunPing.ps1 -Enable -Message "handle sun-port #42"
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\SunPing.ps1 -Enable -Watch
 #>
 param(
   [switch]$Enable,
-  [Parameter(Mandatory = $true)][string]$Message,
+  [string]$Message = '',
+  [switch]$Watch,
   [string]$WindowTitle = 'Arena',
   [int]$IdleSeconds = 10,
-  [int]$CooldownMinutes = 15,
+  [double]$CooldownMinutes = 0,
+  [int]$MinCheckSeconds = 20,
+  [int]$MaxCheckSeconds = 240,
   [string]$StateFile = (Join-Path $PSScriptRoot 'sunping-state.json'),
   [string]$PortDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'port')
 )
@@ -23,47 +32,71 @@ if (-not $Enable) {
   exit 0
 }
 
-# Strict allowlist: ticket numbers only, never question text or secrets.
-if ($Message -match '^handle sun-port #(?<id>\d+)(-\d+)?$') {
-  $ticketId = $Matches['id']
-} else {
-  throw 'SunPing rejects messages outside the allowlist: "handle sun-port #<id>".'
-}
-
-# Only fire for tickets the owner explicitly approved in a batch.
-$approved = $false
-$batchPath = Join-Path $PortDir 'approved-batch.json'
-if (Test-Path $batchPath) {
-  try {
-    $batch = Get-Content $batchPath -Raw | ConvertFrom-Json
-    $approved = @($batch.ids | ForEach-Object { [string]$_ }) -contains $ticketId
-  } catch { $approved = $false }
-}
-$ticketPath = Join-Path $PortDir ('requests\' + $ticketId + '.md')
-if ($approved -and (Test-Path $ticketPath)) {
-  $approved = [bool]((Get-Content $ticketPath -Raw) -match '(?m)^Approved by owner: yes\s*$')
-}
-if (-not $approved) {
-  Write-Output "SunPing refused: ticket #$ticketId is not in an owner-approved batch. Run port\approve.ps1 to review and approve."
-  exit 3
-}
-
-if (Test-Path (Join-Path $PSScriptRoot 'sunping.stop')) {
-  Write-Output 'SunPing stopped by sunping.stop.'
-  exit 0
-}
-
-$lastSent = $null
-if (Test-Path $StateFile) {
-  try { $lastSent = (Get-Content $StateFile -Raw | ConvertFrom-Json).lastSent }
-  catch { $lastSent = $null }
-}
-if ($lastSent) {
-  $elapsed = (Get-Date) - [datetime]::Parse($lastSent)
-  if ($elapsed.TotalMinutes -lt $CooldownMinutes) {
-    Write-Output "SunPing cooldown active ($([math]::Round($CooldownMinutes - $elapsed.TotalMinutes, 1)) min left)."
-    exit 0
+$stopFile = Join-Path $PSScriptRoot 'sunping.stop'
+function Test-KillSwitch {
+  if (Test-Path $stopFile) {
+    Write-Output 'SunPing stopped by sunping.stop.'
+    return $true
   }
+  return $false
+}
+if (Test-KillSwitch) { exit 0 }
+
+$state = @{}
+if (Test-Path $StateFile) {
+  try { $state = Get-Content $StateFile -Raw | ConvertFrom-Json } catch { $state = @{} }
+}
+function Save-State {
+  $state | ConvertTo-Json -Depth 4 | Set-Content $StateFile -Encoding UTF8
+}
+
+function Get-WaitingTickets {
+  $reqDir = Join-Path $PortDir 'requests'
+  if (-not (Test-Path $reqDir)) { return @() }
+  $waiting = @()
+  foreach ($f in (Get-ChildItem $reqDir -Filter '*.md' -File | Where-Object { $_.BaseName -match '^\d+$' } | Sort-Object { [int]$_.BaseName })) {
+    $raw = Get-Content $f.FullName -Raw
+    if ($raw -notmatch '(?m)^Approved by owner: yes\s*$') { continue }
+    $resp = Join-Path $PortDir ('responses\' + $f.BaseName + '\answer.md')
+    if (-not (Test-Path $resp)) { $waiting += $f.BaseName }
+  }
+  return $waiting
+}
+
+# Dynamic cooldown: 1 min when a ticket is waiting, otherwise 2/4/6... up to 15 min
+# based on consecutive deferrals, so an unattended desktop does not get spammed.
+function Get-DynamicCooldown([string[]]$Waiting) {
+  if ($CooldownMinutes -gt 0) { return $CooldownMinutes }
+  if ($Waiting.Count -gt 0) { return 1.0 }
+  $deferrals = 0
+  try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
+  return [math]::Min(15.0, 2.0 + ($deferrals * 2.0))
+}
+
+# Dynamic check cadence for -Watch: fast during active help, slow when quiet.
+function Get-DynamicCheckSeconds([string[]]$Waiting) {
+  if ($Waiting.Count -gt 0) { return $MinCheckSeconds }
+  $deferrals = 0
+  try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
+  $secs = [math]::Min($MaxCheckSeconds, $MinCheckSeconds + ($deferrals * 30))
+  $rand = [Random]::new()
+  return [int][math]::Max($MinCheckSeconds, $secs + $rand.Next(-5, 6))
+}
+
+function Test-Approved([string]$TicketId) {
+  $batchPath = Join-Path $PortDir 'approved-batch.json'
+  $approved = $false
+  if (Test-Path $batchPath) {
+    try {
+      $batch = Get-Content $batchPath -Raw | ConvertFrom-Json
+      $approved = @($batch.ids | ForEach-Object { [string]$_ }) -contains $TicketId
+    } catch { $approved = $false }
+  }
+  $ticketPath = Join-Path $PortDir ('requests\' + $TicketId + '.md')
+  if ($approved -and (Test-Path $ticketPath)) {
+    $approved = [bool]((Get-Content $ticketPath -Raw) -match '(?m)^Approved by owner: yes\s*$')
+  }
+  return $approved
 }
 
 Add-Type @'
@@ -80,22 +113,84 @@ public static class SunPingWin {
 }
 '@
 
-$title = [SunPingWin]::ForegroundTitle()
-$idleMs = [SunPingWin]::IdleMs()
-if ($title -notlike "*$WindowTitle*" -or $idleMs -lt ($IdleSeconds * 1000)) {
-  Write-Output "SunPing deferred: foreground='$title', idle=$([math]::Round($idleMs / 1000, 1))s."
-  exit 2
+# Returns 0=sent, 1=cooldown/deferred, 2=refused/error
+function Invoke-SunPingOnce([string]$Candidate) {
+  if ($Candidate -match '^handle sun-port #(?<id>\d+)(-\d+)?$') {
+    $ticketId = $Matches['id']
+  } else {
+    throw 'SunPing rejects messages outside the allowlist: "handle sun-port #<id>".'
+  }
+
+  if (-not (Test-Approved $ticketId)) {
+    Write-Output "SunPing refused: ticket #$ticketId is not approved. Run port\approve.ps1 to review."
+    return 2
+  }
+
+  $waiting = Get-WaitingTickets
+  $limit = Get-DynamicCooldown $waiting
+  $lastSent = $null
+  try { $lastSent = $state.lastSent } catch { $lastSent = $null }
+  if ($lastSent) {
+    $elapsed = (Get-Date) - [datetime]::Parse([string]$lastSent)
+    if ($elapsed.TotalMinutes -lt $limit) {
+      $left = [math]::Round($limit - $elapsed.TotalMinutes, 1)
+      Write-Output "SunPing dynamic cooldown active ($left min left of $limit min)."
+      return 1
+    }
+  }
+
+  $title = [SunPingWin]::ForegroundTitle()
+  $idleMs = [SunPingWin]::IdleMs()
+  if ($title -notlike "*$WindowTitle*" -or $idleMs -lt ($IdleSeconds * 1000)) {
+    $deferrals = 0
+    try { $deferrals = [int]$state.deferrals } catch { $deferrals = 0 }
+    $state.deferrals = $deferrals + 1
+    Save-State
+    Write-Output "SunPing deferred: foreground='$title', idle=$([math]::Round($idleMs / 1000, 1))s; next dynamic check ~$(Get-DynamicCheckSeconds $waiting)s."
+    return 1
+  }
+
+  Add-Type -AssemblyName System.Windows.Forms
+  $rand = [Random]::new()
+  foreach ($ch in $Candidate.ToCharArray()) {
+    $key = [string]$ch
+    if ($key -match '[+^%~(){}\[\]]') { $key = "{$key}" }
+    [System.Windows.Forms.SendKeys]::SendWait($key)
+    Start-Sleep -Milliseconds $rand.Next(40, 91)
+  }
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+
+  $state.lastSent = (Get-Date).ToString('o')
+  $state.message = $Candidate
+  $state.deferrals = 0
+  Save-State
+  Write-Output "SunPing sent: $Candidate"
+  return 0
 }
 
-Add-Type -AssemblyName System.Windows.Forms
-$rand = [Random]::new()
-foreach ($ch in $Message.ToCharArray()) {
-  $key = [string]$ch
-  if ($key -match '[+^%~(){}\[\]]') { $key = "{$key}" }
-  [System.Windows.Forms.SendKeys]::SendWait($key)
-  Start-Sleep -Milliseconds $rand.Next(40, 91)
+if (-not $Watch) {
+  if (-not $Message) { throw 'Pass -Message "handle sun-port #<id>" or use -Watch.' }
+  $rc = Invoke-SunPingOnce $Message
+  exit $rc
 }
-[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 
-@{ lastSent = (Get-Date).ToString('o'); message = $Message } | ConvertTo-Json | Set-Content $StateFile -Encoding UTF8
-Write-Output "SunPing sent: $Message"
+Write-Output 'SunPing watch started (dynamic timing, Ctrl+C to stop).'
+while ($true) {
+  if (Test-KillSwitch) { exit 0 }
+  $waiting = Get-WaitingTickets
+  if ($waiting.Count -gt 0) {
+    $lastMsg = ''
+    try { $lastMsg = [string]$state.message } catch { $lastMsg = '' }
+    $candidate = $waiting | Where-Object { ("handle sun-port #$_") -ne $lastMsg } | Select-Object -First 1
+    if ($candidate) {
+      $rc = Invoke-SunPingOnce ("handle sun-port #$candidate")
+      if ($rc -eq 2) {
+        Start-Sleep -Seconds (Get-DynamicCheckSeconds $waiting)
+        continue
+      }
+    }
+  }
+  $sleepSecs = Get-DynamicCheckSeconds $waiting
+  Write-Output ("SunPing next dynamic check in {0}s (waiting tickets: {1})." -f $sleepSecs, $waiting.Count)
+  Start-Sleep -Seconds $sleepSecs
+}

@@ -163,3 +163,13 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   wire `GarlicClient` frozen-prefix transport into the live run loop.
 - Live `cached_tokens` telemetry on a long multi-step run.
 - SunPing focus/typing test with an approved batch.
+
+## SunPing dynamic timing (2026-12-25)
+
+- Replaced the fixed 15-minute cooldown with adaptive timing: 1 min while an
+  approved ticket awaits a response, then 2/4/6... up to 15 min as deferrals
+  accumulate, resetting on a successful send. `-CooldownMinutes` still overrides.
+- `-Watch` mode polls dynamically (20s while tickets are waiting, 20 → 240s with
+  jitter when idle) and ships as one-click `Start SunPing (Dynamic).cmd`.
+- Approval check, allowlist, focus/idle, cooldown state, and `sunping.stop`
+  kill switch all remain enforced.
