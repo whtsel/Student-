@@ -59,7 +59,8 @@ export function createBridge(config = {}) {
   };
 }
 
-export function register(ctx, config = {}) {
+// Cordis plugin entry point: must be named `apply` (as in sun-workbench).
+export function apply(ctx, config = {}) {
   const bridge = createBridge(config);
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'sun_garlic_ask',
