@@ -18,10 +18,12 @@ Auto-approval is **ON by default** because Garlic 9B needs frequent outside help
 3. Helper writes `port/responses/<id>/answer.md` + bounded code files and a
    file list `port/manifests/<id>.json` to this repo on the current branch.
 4. `port\Sync-Port.ps1` (one-click `Start Port Sync.cmd`) pulls the response
-   bundle into `SUN\port\responses\<id>\` on a dynamic check interval — no
-   manual copy commands.
-5. SUN verifies the `sha256` bundle hash and returns only the short summary +
-   file paths to Garlic.
+   bundle into `SUN\port\responses\<id>\` on a dynamic check interval, verifies
+   the `sha256` bundle hash, and for `Kind: codegen` tickets stages the verified
+   files into `SUN\Workspace\<path>` (logged in `Workspace\codegen-applied.log`).
+5. Garlic calls `sun_garlic_status` with the ticket id and uses the staged code
+   in `Workspace` (local `write`/`edit` tools are disabled in the Garlic profile,
+   so all code generation flows through this port).
 
 Kill switch / manual mode:
 - `powershell -File port\approve.ps1 -Auto off` creates `port\auto-approve.stop`; new tickets then stay `Approved by owner: pending` until `-Approve <id>` or `-ApproveAll`.

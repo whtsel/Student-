@@ -170,6 +170,12 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   cooldown for a fresh waiting ticket **1 min → 0** with once-per-ticket
   `sentIds` state (no duplicate pings after restart); idle backoff 3 → 120s.
   Sync-Port now requires `manifests/<id>.json` before writing `answer.md`.
+- Enforced mechanically: `cordis.patch.yml` sets `@deepseek-ai/dsh-tool-fs`
+  `write: false` and `edit: false` for the Garlic profile, so Garlic cannot
+  bypass the port by writing code locally. `port/Sync-Port.ps1` verifies the
+  bundle's `sha256` hash itself and stages `Kind: codegen` files into
+  `SUN\Workspace\` (logged in `Workspace\codegen-applied.log`); Garlic keeps
+  `read`, `bash`/`pwsh`, and `sun_context_*` to use/run the staged code.
 - 8/8 bridge tests pass, including `Kind: codegen` tickets.
 
 ## Still to do

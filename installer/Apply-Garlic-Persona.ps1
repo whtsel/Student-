@@ -28,6 +28,14 @@ if ($text -match '(?s)- id: system-prompt\s*\n\s*name: ''@deepseek-ai/dsh-system
   [System.IO.File]::WriteAllText($homePatch, $text.TrimEnd() + "`n`n" + $block, (New-Object System.Text.UTF8Encoding($false)))
   Write-Output 'Standing persona added. Restart SUN to load it.'
 }
+# Disable local write/edit so code generation must go through sun_garlic_codegen.
+$after = Get-Content $homePatch -Raw
+if ($after -notmatch '(?m)^\s*name: ''@deepseek-ai/dsh-tool-fs''') {
+  $fsBlock = "- id: tool-fs`n  name: '@deepseek-ai/dsh-tool-fs'`n  config:`n    write: false`n    edit: false`n"
+  [System.IO.File]::WriteAllText($homePatch, $after.TrimEnd() + "`n`n" + $fsBlock, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Output 'Local write/edit disabled; codegen now routes through the port.'
+}
+
 $destPersona = Join-Path $SunRoot 'garlic-persona.txt'
 if ([System.IO.Path]::GetFullPath($PersonaFile) -ne [System.IO.Path]::GetFullPath($destPersona)) {
   Copy-Item $PersonaFile $destPersona -Force

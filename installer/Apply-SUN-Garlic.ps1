@@ -63,7 +63,12 @@ if ($patchText -notmatch 'dsh-compaction-tool-result-pruner') {
         maxTokens: 2048
 '@
 }
-# Fixed standing persona so Garlic uses sun_garlic_ask / sun_garlic_status on
+# Disable local write/edit so Garlic routes code generation through the port.
+if ($patchText -notmatch '(?m)^\s*name: ''@deepseek-ai/dsh-tool-fs''') {
+  $patchText = $patchText.TrimEnd() + "`n`n- id: tool-fs`n  name: '@deepseek-ai/dsh-tool-fs'`n  config:`n    write: false`n    edit: false`n"
+}
+
+# Fixed standing persona so Garlic uses sun_garlic_codegen / sun_garlic_status on
 # its own. Static text = byte-stable system prompt = prefix cache stays warm.
 $personaFile = Join-Path $UpdateRoot 'sun\garlic-persona.txt'
 if (Test-Path $personaFile) {
