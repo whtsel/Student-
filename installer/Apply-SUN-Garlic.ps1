@@ -41,6 +41,15 @@ $patchText = Get-Content $homePatch -Raw
 $patchText = $patchText -replace '172\.20\.10\.2', '10.173.225.98'
 $patchText = $patchText -replace '(?m)^(\s*provider: )google\s*$', '${1}ps4-garlic'
 $patchText = $patchText -replace '(?m)^(\s*model: )gemini-2\.5-flash\s*$', '${1}Qwen3.5-9B'
+if ($patchText -match '(?s)(\n\s{6}ps4-garlic:.*?)(?=\n\s{6}\S|\z)') {
+  $block = $Matches[1]
+  if ($block -match 'streamIdleTimeoutMs:') {
+    $newBlock = $block -replace 'streamIdleTimeoutMs:\s*\d+', 'streamIdleTimeoutMs: 1800000'
+  } else {
+    $newBlock = $block -replace '(?m)^(\s*baseURL: .*)$', "`$1`n        streamIdleTimeoutMs: 1800000"
+  }
+  $patchText = $patchText.Replace($block, $newBlock)
+}
 if ($patchText -notmatch 'dsh-compaction-tool-result-pruner') {
   $patchText += @'
 

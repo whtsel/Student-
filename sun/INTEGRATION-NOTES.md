@@ -178,6 +178,20 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   `read`, `bash`/`pwsh`, and `sun_context_*` to use/run the staged code.
 - 8/8 bridge tests pass, including `Kind: codegen` tickets.
 
+## Live pi-ai stream idle timeout (2026-12-25)
+
+- Symptom during long Garlic automation: `Retry delay: 515ms` /
+  `Failure reason: pi-ai stream idle timeout after 300000ms`.
+- Source-verified in `@deepseek-ai/dsh-llm-pi-ai@0.2.2-alpha.2`:
+  `DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300000`, configurable per provider as
+  `streamIdleTimeoutMs` (max `2147483647`). A base PS4 can spend ~8+ minutes
+  reading a 30K-token prompt, so the 5-minute watchdog aborted the stream
+  mid-read and triggered retries.
+- Fix: `streamIdleTimeoutMs: 1800000` (30 min) on provider `ps4-garlic` in
+  `cordis.patch.yml` / `garlic-overlay.patch.yml`, applied on existing installs
+  with `installer/Apply-Garlic-Timeout.ps1`. Combined with `retryPolicy` and
+  early compaction (16K), long runs no longer die at the 5-minute mark.
+
 ## Still to do
 
 - Slim the toolset exposed to Garlic API requests to the fixed coarse tools and
