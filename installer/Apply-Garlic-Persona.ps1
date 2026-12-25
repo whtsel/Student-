@@ -23,5 +23,8 @@ if (-not (Test-Path $PersonaFile)) { throw "Persona text not found: $PersonaFile
 $lines = (Get-Content $PersonaFile -Raw).TrimEnd() -split "`r?`n" | ForEach-Object { '      ' + $_ }
 $block = "`n`n- id: system-prompt`n  name: '@deepseek-ai/dsh-system-prompt'`n  config:`n    personaPrefix: |-`n" + ($lines -join "`n") + "`n"
 [System.IO.File]::WriteAllText($homePatch, $text.TrimEnd() + $block, (New-Object System.Text.UTF8Encoding($false)))
-Copy-Item $PersonaFile (Join-Path $SunRoot 'garlic-persona.txt') -Force
+$destPersona = Join-Path $SunRoot 'garlic-persona.txt'
+if ([System.IO.Path]::GetFullPath($PersonaFile) -ne [System.IO.Path]::GetFullPath($destPersona)) {
+  Copy-Item $PersonaFile $destPersona -Force
+}
 Write-Output 'Standing persona added. Restart SUN to load the new system prompt.'
