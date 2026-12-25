@@ -184,3 +184,9 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   tools cannot finish, keeps working locally, and checks `sun_garlic_status` on
   later steps — no per-task owner prompting. Static text is part of the frozen
   system prefix, so Garlic's token-ID cache remains byte-stable.
+- `sun/autopilot/Autopilot.ps1` + `Start Autopilot.cmd`: durable, resumable
+  goal runner. Set goals once in `Workspace\goals.txt`; Autopilot sends the next
+  unsent goal into the SUN chat window when focused/idle, waits for Garlic and
+  any in-flight help tickets to finish, resumes from
+  `Workspace\autopilot-state.json` after restarts, and stops on
+  `Workspace\autopilot.stop`. This removes per-task prompting entirely.

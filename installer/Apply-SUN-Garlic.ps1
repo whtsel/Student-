@@ -75,6 +75,7 @@ if (Test-Path $personaFile) { Copy-Item $personaFile (Join-Path $SunRoot 'garlic
 New-Item -ItemType Directory -Force -Path (Join-Path $SunRoot 'port') | Out-Null
 Copy-Item (Join-Path $UpdateRoot 'port\*') (Join-Path $SunRoot 'port') -Recurse -Force
 Copy-Tree (Join-Path $UpdateRoot 'sunping') (Join-Path $SunRoot 'sunping')
+Copy-Tree (Join-Path $UpdateRoot 'sun\autopilot') (Join-Path $SunRoot 'autopilot')
 Copy-Item (Join-Path $UpdateRoot 'sun\INTEGRATION-NOTES.md') (Join-Path $SunRoot 'INTEGRATION-NOTES.md') -Force
 
 Write-Host '[3/5] Updating profile package.json...'
