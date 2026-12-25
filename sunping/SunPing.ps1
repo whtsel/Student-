@@ -24,7 +24,9 @@ param(
   [string]$PortDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'port')
 )
 
-Set-StrictMode -Version Latest
+# Keep permissive property access: Windows PowerShell StrictMode throws on
+# scalar .Count / missing hashtable keys, which broke dynamic watch loops.
+Set-StrictMode -Off
 $ErrorActionPreference = 'Stop'
 
 if (-not $Enable) {
