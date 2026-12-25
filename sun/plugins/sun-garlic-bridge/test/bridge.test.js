@@ -153,6 +153,12 @@ test('auto-approved help by default, bounded ticket cap, and kill switch', async
   assert.equal(autoApproveEnabled(portDir), false);
   const c = await createBridge({ portDir, autoApprove: true }).queueHelp({ goal: 'third', request: 'need info' });
   assert.equal(c.ping, '(pending owner approval)', 'stop file must disable auto-approval');
+  await (await import('node:fs/promises')).unlink(join(portDir, 'auto-approve.stop'));
+  const d = await createBridge({ portDir }).queueHelp({ kind: 'codegen', goal: 'gen script', request: 'Target files: a.js' });
+  assert.equal(d.ping, 'handle sun-port #4');
+  const ticket = await (await import('node:fs/promises')).readFile(join(portDir, 'requests', '4.md'), 'utf8');
+  assert.match(ticket, /^Kind: codegen$/m);
+  assert.match(ticket, /^Approved by owner: yes$/m);
 });
 
 test('autonomy tiers and checkpoint guardrails', () => {

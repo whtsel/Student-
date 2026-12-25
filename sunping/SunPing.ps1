@@ -3,9 +3,9 @@
   Optional, off-by-default helper that types a short approved SUN port ping into
   the open Arena chat at a human pace. Never sends arbitrary text or credentials.
 
-  Cooldown and check timing are DYNAMIC by default: short while an approved
-  ticket is waiting for help, backing off gradually when idle (capped at 15 min).
-  Pass -CooldownMinutes to force a fixed value if you ever want one.
+  Cooldown and check timing are DYNAMIC by default: immediate (3s checks, no
+  cooldown, once per ticket) while an approved ticket waits for code/help,
+  backing off gradually when idle. Pass -CooldownMinutes to force a fixed value.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\SunPing.ps1 -Enable -Message "handle sun-port #42"
@@ -18,8 +18,8 @@ param(
   [string]$WindowTitle = 'Arena',
   [int]$IdleSeconds = 10,
   [double]$CooldownMinutes = 0,
-  [int]$MinCheckSeconds = 20,
-  [int]$MaxCheckSeconds = 240,
+  [int]$MinCheckSeconds = 3,
+  [int]$MaxCheckSeconds = 120,
   [string]$StateFile = (Join-Path $PSScriptRoot 'sunping-state.json'),
   [string]$PortDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'port')
 )
@@ -68,11 +68,11 @@ function Get-WaitingTickets {
   return $waiting
 }
 
-# Dynamic cooldown: 1 min when a ticket is waiting, otherwise 2/4/6... up to 15 min
-# based on consecutive deferrals, so an unattended desktop does not get spammed.
+# Dynamic cooldown: none for a fresh waiting ticket (once-per-ticket via sentIds),
+# otherwise 2/4/6... up to 15 min based on deferrals so idle never gets spammed.
 function Get-DynamicCooldown([string[]]$Waiting) {
   if ($CooldownMinutes -gt 0) { return $CooldownMinutes }
-  if ($Waiting.Count -gt 0) { return 1.0 }
+  if ($Waiting.Count -gt 0) { return 0.0 }
   $deferrals = 0
   try { $deferrals = [int]$state['deferrals'] } catch { $deferrals = 0 }
   return [math]::Min(15.0, 2.0 + ($deferrals * 2.0))
@@ -131,6 +131,10 @@ function Invoke-SunPingOnce([string]$Candidate) {
     return 2
   }
 
+  $sentIds = @()
+  try { $sentIds = @($state['sentIds'] | ForEach-Object { [string]$_ }) } catch { $sentIds = @() }
+  if ($sentIds -contains $ticketId) { return 1 }
+
   $waiting = @(Get-WaitingTickets)
   $limit = Get-DynamicCooldown $waiting
   $lastSent = $null
@@ -167,6 +171,7 @@ function Invoke-SunPingOnce([string]$Candidate) {
 
   $state['lastSent'] = (Get-Date).ToString('o')
   $state['message'] = $Candidate
+  $state['sentIds'] = @($sentIds + $ticketId | Select-Object -Unique)
   $state['deferrals'] = 0
   Save-State
   Write-Output "SunPing sent: $Candidate"
@@ -186,7 +191,9 @@ while ($true) {
   if ($waiting.Count -gt 0) {
     $lastMsg = ''
     try { $lastMsg = [string]$state['message'] } catch { $lastMsg = '' }
-    $candidate = $waiting | Where-Object { ("handle sun-port #$_") -ne $lastMsg } | Select-Object -First 1
+    $sentIds = @()
+    try { $sentIds = @($state['sentIds'] | ForEach-Object { [string]$_ }) } catch { $sentIds = @() }
+    $candidate = $waiting | Where-Object { ("handle sun-port #$_") -ne $lastMsg -and ($sentIds -notcontains $_) } | Select-Object -First 1
     if ($candidate) {
       $rc = Invoke-SunPingOnce ("handle sun-port #$candidate")
       if ($rc -eq 2) {

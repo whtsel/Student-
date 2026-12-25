@@ -8,7 +8,11 @@ directory is the port. Everything here is plain UTF-8 text or attached files.
 
 Auto-approval is **ON by default** because Garlic 9B needs frequent outside help.
 
-1. Garlic calls `sun_garlic_ask` → SUN writes a bounded ticket marked `Approved by owner: yes`, records it in `approved-batch.json`, and best-effort pushes through the GitHub-backed port.
+1. Garlic calls `sun_garlic_codegen` (non-trivial code generation) or
+   `sun_garlic_ask` (outside knowledge / network / local limits) → SUN writes a
+   bounded ticket marked `Kind: codegen` or `Kind: help`, `Approved by owner: yes`,
+   records it in `approved-batch.json`, and best-effort pushes through the
+   GitHub-backed port.
 2. SunPing (`sunping\SunPing.ps1 -Enable -Watch`) sends one short ping in Arena
    (`handle sun-port #<id>`) with focus/idle/dynamic-cooldown checks.
 3. Helper writes `port/responses/<id>/answer.md` + bounded code files and a
@@ -35,6 +39,7 @@ Kill switch / manual mode:
 ID: <id>
 Created: <ISO timestamp>
 Approved by owner: pending   (owner flips to `yes` with approve.ps1 -Approve <id>)
+Kind: codegen | help
 Model: Garlic 9B (PS4)
 Goal: <one paragraph>
 Garlic request: <exact ask_for_help question>

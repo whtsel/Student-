@@ -157,6 +157,21 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   in `approved-batch.json` and marked `yes`.
 - 8/8 bridge tests pass, covering auto-approval, ticket cap, and kill switch.
 
+## Code-generation routing and fast port (2026-12-25)
+
+- User changed the workflow: **Garlic decides the task, the external helper
+  generates code, Garlic applies it.** Added `sun_garlic_codegen` to the bridge
+  plugin alongside `sun_garlic_ask` and `sun_garlic_status`; tickets carry
+  `Kind: codegen | help`, are auto-approved, bounded, and once-pinged.
+- Standing persona updated so non-trivial code generation (new scripts,
+  modules, files, patches, config) goes through `sun_garlic_codegen` by default,
+  while local reads/checks/small one-line edits stay local.
+- Latency cut: SunPing and Sync-Port active checks **20s → 3s**, SunPing
+  cooldown for a fresh waiting ticket **1 min → 0** with once-per-ticket
+  `sentIds` state (no duplicate pings after restart); idle backoff 3 → 120s.
+  Sync-Port now requires `manifests/<id>.json` before writing `answer.md`.
+- 8/8 bridge tests pass, including `Kind: codegen` tickets.
+
 ## Still to do
 
 - Slim the toolset exposed to Garlic API requests to the fixed coarse tools and

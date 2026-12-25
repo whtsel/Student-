@@ -14,11 +14,11 @@ open Arena chat at a human pace, so Garlic 9B's help loop does not need manual t
 - **Focus + idle checks** — only fires when a window whose title contains `Arena`
   is foreground and the keyboard/mouse has been idle for >= 10 seconds.
 - **Dynamic timing (default)** — never a fixed 15-minute wait:
-  - Cooldown: **1 minute** while an approved ticket is waiting for an answer,
-    otherwise **2, 4, 6, ... up to 15 minutes**, growing with consecutive
-    deferrals and resetting after a successful send.
-  - Watch check interval: **20 seconds** while tickets are waiting, otherwise
-    **20 → 240 seconds** with jitter as deferrals accumulate.
+  - Cooldown: **none** for a fresh waiting ticket (pinged once per ticket via
+    `sentIds` in state), otherwise **2, 4, 6, ... up to 15 minutes**, growing
+    with consecutive deferrals and resetting after a successful send.
+  - Watch check interval: **3 seconds** while tickets are waiting (fast codegen
+    loop), otherwise **3 → 120 seconds** with jitter as deferrals accumulate.
   - `-CooldownMinutes <n>` overrides the dynamic cooldown with a fixed value.
 - **Kill switches** — create `sunping.stop` in this folder to stop typing, or
   run `port\approve.ps1 -Auto off` to stop new tickets from being auto-approved.

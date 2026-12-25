@@ -15,8 +15,8 @@ param(
   [string]$PortDir = $PSScriptRoot,
   [string]$Repo = 'whtsel/Student-',
   [string]$Branch = 'arena/f87fb875-student',
-  [int]$MinCheckSeconds = 20,
-  [int]$MaxCheckSeconds = 180
+  [int]$MinCheckSeconds = 3,
+  [int]$MaxCheckSeconds = 120
 )
 
 Set-StrictMode -Off
@@ -44,13 +44,12 @@ function Get-RawText([string]$Path) {
 }
 
 function Sync-Ticket([string]$Id) {
+  $manifestText = Get-RawText ("port/manifests/$Id.json")
+  if (-not $manifestText) { return $false }
   $answer = Get-RawText ("port/responses/$Id/answer.md")
   if (-not $answer) { return $false }
-  $manifestText = Get-RawText ("port/manifests/$Id.json")
   $files = @()
-  if ($manifestText) {
-    try { $files = @((($manifestText | ConvertFrom-Json).files | ForEach-Object { [string]$_ })) } catch { $files = @() }
-  }
+  try { $files = @((($manifestText | ConvertFrom-Json).files | ForEach-Object { [string]$_ })) } catch { return $false }
   $respDir = Join-Path $PortDir ('responses\' + $Id)
   New-Item -ItemType Directory -Force -Path $respDir | Out-Null
   foreach ($f in $files) {

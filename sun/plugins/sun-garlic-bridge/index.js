@@ -50,14 +50,14 @@ export function createBridge(config = {}) {
     policy,
     portDir,
     autoApprove,
-    async queueHelp({ goal, request, notes, contextSlices }) {
+    async queueHelp({ goal, request, notes, contextSlices, kind = 'help' }) {
       const decision = policy.decide({ kind: 'help' });
       if (decision !== 'ask') throw new Error('External help requires approval');
       while ((await pendingTicketIds(portDir)).includes(String(nextId))) nextId++;
       const id = String(nextId++);
       const auto = autoApprove && autoCount < maxAutoTickets && autoApproveEnabled(portDir);
       if (auto) autoCount++;
-      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace, approved: auto });
+      const path = await writeTicket(portDir, { id, kind, goal, request, notes, contextSlices, workspace: policy.workspace, approved: auto });
       if (!auto) return { id, path, synced: false, ping: '(pending owner approval)' };
       await recordApproved(portDir, [id]);
       const sync = await gitSync(portDir, { branch, message: `SUN port: auto-approved help ticket #${id}` });
@@ -104,6 +104,36 @@ export function apply(ctx, config = {}) {
       return ticket.ping.startsWith('handle')
         ? `Ticket #${ticket.id} queued and approved. Ping: ${ticket.ping}. Keep working locally; check back with sun_garlic_status later.`
         : `Ticket #${ticket.id} queued for manual approval (auto-approve off or ticket cap reached). Keep working locally; check back with sun_garlic_status later.`;
+    },
+  })));
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'sun_garlic_codegen',
+    description: 'Route non-trivial code generation to the external helper. Use for creating scripts, modules, files, patches, or config instead of writing them locally. The helper uploads files through the SUN port; after sun_garlic_status returns DONE, apply and verify those files in Workspace.',
+    parameters: {
+      goal: { type: 'string', required: true, description: 'What the code must accomplish.' },
+      files: { type: 'string', required: true, description: 'Comma-separated target paths relative to SUN/Workspace.' },
+      requirements: { type: 'string', required: true, description: 'Exact behavior, language/runtime, constraints, and acceptance checks.' },
+      context_slices: { type: 'string', description: 'Bounded relevant excerpts or file paths (<= 4000 chars).' },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    timeoutMs: 120_000,
+    async execute(args) {
+      const request = [
+        'Code generation.',
+        `Target files: ${String(args.files || '').slice(0, 1000)}`,
+        `Requirements: ${String(args.requirements || '').slice(0, 3500)}`,
+      ].join(' | ');
+      const ticket = await bridge.queueHelp({
+        kind: 'codegen',
+        goal: String(args.goal || '').slice(0, 1000),
+        request,
+        notes: 'Routed by Garlic 9B via sun_garlic_codegen.',
+        contextSlices: String(args.context_slices || '').slice(0, 4000),
+      });
+      return ticket.ping.startsWith('handle')
+        ? `Codegen ticket #${ticket.id} queued and approved. Ping: ${ticket.ping}. Check back with sun_garlic_status (ticket_id "${ticket.id}") and apply the uploaded files.`
+        : `Codegen ticket #${ticket.id} queued for manual approval. Check back with sun_garlic_status later.`;
     },
   })));
 

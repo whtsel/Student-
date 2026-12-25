@@ -16,6 +16,7 @@ export function renderTicket(ticket) {
     `ID: ${ticket.id}`,
     `Created: ${ticket.created || new Date().toISOString()}`,
     `Approved by owner: ${ticket.approved ? 'yes' : 'pending'}`,
+    `Kind: ${ticket.kind || 'help'}`,
     `Model: ${ticket.model || 'Garlic 9B (PS4)'}`,
     `Goal: ${ticket.goal || ''}`,
     `Garlic request: ${ticket.request || ''}`,
