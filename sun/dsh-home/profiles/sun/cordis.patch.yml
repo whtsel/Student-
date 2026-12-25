@@ -1,0 +1,136 @@
+- id: ui-settings-general
+  name: "@deepseek-ai/dsh-client-ui-settings-general"
+  config:
+    welcomeNoticeVersion: 2026-09-28.1
+- id: web
+  name: "@deepseek-ai/dsh-web"
+  config:
+    searchProvider: sun-ddg
+    fetchProvider: http
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      mistral:
+        apiKeyEnv: MISTRAL_API_KEY
+      sun-arena:
+        displayName: Arena - SUN
+        api: openai-completions
+        baseURL: https://api.arena.ai/v1
+        apiKeyEnv: ARENA_API_KEY
+        models:
+          - id: coding-router-preview
+            contextWindow: 1000000
+            maxTokens: 128000
+            input:
+              - text
+              - image
+            reasoningEfforts: false
+      local-llama:
+        displayName: Local llama.cpp - Nanbeige 4.2 3B
+        api: openai-completions
+        baseURL: http://127.0.0.1:8080/v1
+        headers:
+          Authorization: Bearer local
+        models:
+          - id: nanbeige-4.2-3b
+            name: Nanbeige 4.2 3B (local, Q4_K_M)
+            contextWindow: 16384
+            maxTokens: 2048
+            input:
+              - text
+            reasoningEfforts: false
+      cloudflare-workers-ai:
+        apiKeyEnv: CLOUDFLARE_WORKERS_AI_API_KEY
+      google:
+        apiKeyEnv: GOOGLE_API_KEY
+      openai:
+        apiKeyEnv: OPENAI_API_KEY
+      groq:
+        apiKeyEnv: GROQ_API_KEY
+      sun-pool:
+        displayName: SUN - 5-Provider Pool (default)
+        api: openai-completions
+        baseURL: http://127.0.0.1:18789/v1
+        apiKeyEnv: AUTO_AGENT_POOL_TOKEN
+        compat:
+          supportsStore: false
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+          supportsUsageInStreaming: true
+          supportsFinishReason: true
+        models:
+          - id: auto-pool
+            name: SUN POOL (All Enabled Providers & Keys)
+            contextWindow: 128000
+            maxTokens: 8192
+            input:
+              - text
+            reasoningEfforts: false
+          - id: pool/cloudflare-workers-ai
+            name: "SUN: cloudflare-workers-ai (multi-key)"
+            contextWindow: 24000
+            maxTokens: 4096
+            input:
+              - text
+            reasoningEfforts: false
+          - id: pool/google
+            name: "SUN: google (multi-key)"
+            contextWindow: 1000000
+            maxTokens: 8192
+            input:
+              - text
+            reasoningEfforts: false
+          - id: pool/groq
+            name: "SUN: groq (multi-key)"
+            contextWindow: 128000
+            maxTokens: 8192
+            input:
+              - text
+            reasoningEfforts: false
+          - id: pool/mistral
+            name: "SUN: mistral (multi-key)"
+            contextWindow: 128000
+            maxTokens: 8192
+            input:
+              - text
+            reasoningEfforts: false
+          - id: pool/openai
+            name: "SUN: openai (multi-key)"
+            contextWindow: 128000
+            maxTokens: 8192
+            input:
+              - text
+            reasoningEfforts: false
+      ps4-garlic:
+        displayName: PS4 Garlic
+        apiKeyEnv: PS4_GARLIC_API_KEY
+        api: openai-completions
+        baseURL: http://172.20.10.2:8080/v1
+        models:
+          - id: Qwen3.5-9B
+            name: Qwen3.5-9B
+            contextWindow: 65536
+            maxTokens: 32768
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: google
+    model: gemini-2.5-flash
+- id: ui-theme
+  name: "@deepseek-ai/dsh-client-ui-theme"
+  config:
+    preference: light
+- id: workspace-controller
+  name: "@deepseek-ai/dsh-api-workspace-controller"
+  config:
+    documentsDirectory: C:\Users\Selorm\Desktop\SUN
+- id: working-directory
+  name: "@deepseek-ai/dsh-working-directory"
+  config:
+    defaultDirectory: C:\Users\Selorm\Desktop\SUN\Workspace
+- id: session-query-sqlite
+  name: "@deepseek-ai/dsh-session-query-sqlite"
+  config:
+    path: C:\Users\Selorm\Desktop\SUN\Context\session-search.db
+    openAt: first-search

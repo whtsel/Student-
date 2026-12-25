@@ -1,0 +1,10 @@
+# Reference clone of Garlic LLM (74 MB) — kept for source inspection, not committed
+garlic-llm/
+
+# SunPing runtime state / kill switch
+sunping/sunping-state.json
+sunping/sunping.stop
+
+# SUN credentials and large installed dependencies (never commit)
+**/.credentials.yaml
+**/node_modules/

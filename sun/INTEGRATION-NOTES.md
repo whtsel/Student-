@@ -1,0 +1,100 @@
+# SUN ↔ Garlic 9B integration notes
+
+Findings from the actual `SUN_Copy` tree and `garlic-llm` v1.23 source, plus the
+connected GitHub credentials. This file is the map for `sun/plugins/sun-garlic-bridge`.
+
+## What SUN already is
+
+- Launcher: `Start SUN.cmd` sets `DSH_HOME=%SUN_ROOT%dsh-home`, `DSH_PROFILE=sun`,
+  runs `dsh.cmd --profile sun --port 3081` from `SUN/Workspace`.
+- Engine: `@deepseek-ai/dsh@0.2.2-alpha.2` (Node >= 24.9), Cordis plugin tree.
+- Profile package: `sun/dsh-home/profiles/sun/package.json` composes
+  `@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, and seven `@local/sun-*`
+  plugins via `dsh.profile.bundles`; `cordis.patch.yml` is an empty root and
+  `cordis.patch.yml`-style patches (`cordis.patch.yml` / `cordis.patch.yml` overlays)
+  supply config. Profile's user patch is `dsh-home/profiles/sun/cordis.patch.yml`.
+- SUN root on the laptop: `C:\Users\Selorm\Desktop\SUN` (hardcoded in
+  `sun-workbench/index.js`). Keep `dsh-home/.credentials.yaml` out of all copies.
+
+## Big discovery: `ps4-garlic` already exists
+
+`sun/dsh-home/profiles/sun/cordis.patch.yml` already defines a provider:
+
+```yaml
+ps4-garlic:
+  displayName: PS4 Garlic
+  apiKeyEnv: PS4_GARLIC_API_KEY
+  api: openai-completions
+  baseURL: http://172.20.10.2:8080/v1
+  models:
+    - id: Qwen3.5-9B
+      name: Qwen3.5-9B
+      contextWindow: 65536
+      maxTokens: 32768
+```
+
+So the Garlic "remake" is mostly **route selection + Garlic-specific pacing**, not
+a new LLM adapter. Default route is currently `Arena - SUN / coding-router-preview`.
+
+## SUN already has the durability/context pieces
+
+From the published `@deepseek-ai/dsh@0.2.2-alpha.2` dependency set:
+
+- `dsh-compaction-tool-result-pruner`: head + "middle pruned" + tail; default
+  threshold 8192 chars, head 4096, tail 1024. No model call; full result stays in
+  the session log.
+- `dsh-compaction-basic`: condenses oldest history, recovers from context overflow,
+  and by default summarizes with **the currently routed model** (Garlic itself —
+  no second brain) while replaying the warm prefix so the summary call is cache-friendly.
+  Important: default `headroomTokens` is 65536, which does **not** fit a 65536
+  window — `modelPolicies` for `ps4-garlic` must set an explicit small headroom.
+- `dsh-session-persistence-jsonl`: durable step journal.
+- `dsh-user-approval`: owner approval surface.
+- `dsh-llm-pi-ai`: retry policy and OpenAI-compatible provider config.
+
+## Garlic 9B API facts (source-verified in `garlic-llm/chat/api_run.inc`)
+
+- `POST /v1/chat/completions` with `tools`, `tool_calls`, `role: "tool"` results;
+  `tool_choice` auto/none/required/named; 1 MiB body cap; 65536 context with the
+  second memory block.
+- `GET /health` → `{"status":"ok","busy":false,"waiting":0}`; queue of 8, then
+  `503 busy` with `Retry-After: 5`; closing the connection ends the reply cleanly.
+- `usage.prompt_tokens_details.cached_tokens` reports reused prompt tokens.
+- Cache = exact token-ID prefix match. Three layers: question snapshot, tool-tip
+  snapshot (1.23, per tool step), pinned system+tools state, plus disk conversation
+  store `/data/garlic_conv*` (2 slots, 768 MiB quota).
+- Cache breakers: changing system prompt or tool schemas, rewriting earlier
+  messages, toggling think mode / `has_tools`, or using the PS4's own chat,
+  dictation, voice, or Python mode mid-run.
+
+## GitHub credential reality
+
+- `gh` is authenticated as `whtsel`, but the integration token is **scoped to
+  `whtsel/Student-` only**: creating `sun-port`, creating labels, creating issues,
+  and pushing to `whtsel/sun-mcp-checker` all return 403.
+- Pushing to the current branch `arena/f87fb875-student` of `Student-` works.
+- Therefore the file-based port lives at **`port/` in this repo on this branch**:
+  `port/requests/<id>.md` and `port/responses/<id>/answer.md` (+ code files).
+  Contract is in `port/README.md` and has already been committed and pushed.
+
+## What `sun-garlic-bridge` adds
+
+The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
+
+1. `garlic-client.js` — frozen system+tool schemas (canonical JSON), append-only
+   request building, `/health`-aware single-flight queue, no HTTP timeout,
+   `503 busy`/`model_loading` retry, `cached_tokens` telemetry, stripping of
+   `reasoning_content` before history replay, deterministic tool result capping.
+2. `port-client.js` — ticket/response files, sha256 bundle verification, git sync.
+3. `policy.js` — auto / standing-grant / batched-ask tiers and time/step guardrails.
+4. `index.js` — Cordis plugin registering `sun_garlic_ask`, `sun_garlic_note`,
+   and `sun_garlic_status` via `@deepseek-ai/dsh-tools` `defineTool`.
+5. `garlic-overlay.patch.yml` — reversible DSH config overlay switching SUN's
+   active route to `ps4-garlic` and tuning pruner/compaction for 9B.
+
+## Still to do
+
+- Apply/test on the Windows laptop with the real `engine/node_modules` installed
+  and `DSH_HOME` pointing at `SUN/dsh-home`.
+- Live PS4 test (172.20.10.2:8080) measuring `cached_tokens` and step times.
+- SunPing tray helper (optional, human-pace auto-ping into Arena chat).

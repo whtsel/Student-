@@ -1,0 +1,82 @@
+import { defineTool } from '@deepseek-ai/dsh-tools';
+import { AutonomyPolicy } from './policy.js';
+import { gitSync, pendingTicketIds, readVerifiedResponse, writeTicket } from './port-client.js';
+
+export const name = 'sun-garlic-bridge';
+export const inject = ['tools'];
+
+const DEFAULT_PORT = 'C:\\Users\\Selorm\\Desktop\\SUN\\port';
+const DEFAULT_WORKSPACE = 'C:\\Users\\Selorm\\Desktop\\SUN\\Workspace';
+
+export function createBridge(config = {}) {
+  const portDir = config.portDir || DEFAULT_PORT;
+  const branch = config.branch || 'arena/f87fb875-student';
+  const policy = new AutonomyPolicy({ workspace: config.workspace || DEFAULT_WORKSPACE });
+  let nextId = 1;
+
+  return {
+    policy,
+    portDir,
+    async queueHelp({ goal, request, notes, contextSlices }) {
+      const decision = policy.decide({ kind: 'help' });
+      if (decision !== 'ask') throw new Error('External help requires owner approval');
+      while ((await pendingTicketIds(portDir)).includes(String(nextId))) nextId++;
+      const id = String(nextId++);
+      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace });
+      await gitSync(portDir, { branch, message: `SUN port: open help ticket #${id}` });
+      return { id, path, ping: `handle sun-port #${id}` };
+    },
+    async checkResponse(id) {
+      return readVerifiedResponse(portDir, id);
+    },
+  };
+}
+
+export function register(ctx, config = {}) {
+  const bridge = createBridge(config);
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'sun_garlic_ask',
+    description: 'Ask the owner-approved external helper for help through the SUN port. Use only when local tools cannot solve the problem (outside knowledge, code you cannot produce, or network work requiring an external agent). Creates a bounded ticket; the owner approves batches before anything is sent.',
+    parameters: {
+      goal: { type: 'string', required: true, description: 'What you are trying to accomplish.' },
+      request: { type: 'string', required: true, description: 'The specific help you need.' },
+      notes: { type: 'string', description: 'Key findings so far from your durable notes.' },
+      context_slices: { type: 'string', description: 'Bounded relevant excerpts or file paths (<= 4000 chars).' },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    timeoutMs: 120_000,
+    async execute(args) {
+      const slices = String(args.context_slices || '').slice(0, 4000);
+      const ticket = await bridge.queueHelp({
+        goal: String(args.goal || '').slice(0, 1000),
+        request: String(args.request || '').slice(0, 4000),
+        notes: String(args.notes || '').slice(0, 4000),
+        contextSlices: slices,
+      });
+      return `Ticket #${ticket.id} queued for owner approval. Ping: ${ticket.ping}. Keep working locally; check back with sun_garlic_status later.`;
+    },
+  })));
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'sun_garlic_status',
+    description: 'Check whether an approved help ticket has a verified response in the SUN port, and show the current run status.',
+    parameters: {
+      ticket_id: { type: 'string', description: 'Ticket id to check; omit for queue status.' },
+    },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    timeoutMs: 30_000,
+    async execute(args) {
+      if (args.ticket_id) {
+        const response = await bridge.checkResponse(String(args.ticket_id));
+        if (!response) return `Ticket #${args.ticket_id}: no response yet.`;
+        if (!response.verified) return `Ticket #${args.ticket_id}: response hash mismatch — do not trust it.`;
+        return `DONE #${response.id}\nsummary: ${response.summary}\nfiles: ${response.files.join(', ')}`;
+      }
+      const ids = await pendingTicketIds(bridge.portDir);
+      const checkpoint = bridge.policy.checkpointNeeded() ? 'checkpoint due' : 'running';
+      return `Tickets: ${ids.join(', ') || 'none'} | ${checkpoint} | steps: ${bridge.policy.steps}`;
+    },
+  })));
+
+  return bridge;
+}

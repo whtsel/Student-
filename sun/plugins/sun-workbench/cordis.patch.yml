@@ -1,0 +1,3 @@
+- insert:
+    - id: sun-workbench
+      name: '@local/sun-workbench'

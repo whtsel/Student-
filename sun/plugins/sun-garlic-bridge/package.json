@@ -1,0 +1,23 @@
+{
+  "name": "@local/sun-garlic-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Garlic 9B pacing, frozen-prefix API client, autonomy policy, and SUN help port tools",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./garlic-client.js",
+    "./port": "./port-client.js",
+    "./policy": "./policy.js"
+  },
+  "files": [
+    "index.js",
+    "garlic-client.js",
+    "port-client.js",
+    "policy.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "dsh-profile-sun",
+  "private": true,
+  "dependencies": {
+    "@local/sun-brand": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-brand",
+    "@local/sun-chat-style": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-chat-style",
+    "@local/sun-mcp-everything": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-mcp-everything",
+    "@local/sun-mcp-microsoft-learn": "link:C:/Users/Selorm/Desktop/SUN/workbench/mcp-bundles/sun-mcp-microsoft-learn",
+    "@local/sun-paste-pin": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-paste-pin",
+    "@local/sun-web": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-web",
+    "@local/sun-workbench": "link:C:/Users/Selorm/Desktop/SUN/plugins/sun-workbench"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@local/sun-brand",
+        "@local/sun-web",
+        "@local/sun-paste-pin",
+        "@local/sun-chat-style",
+        "@local/sun-workbench",
+        "@local/sun-mcp-everything",
+        "@local/sun-mcp-microsoft-learn"
+      ]
+    }
+  }
+}

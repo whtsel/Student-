@@ -1,0 +1,57 @@
+SUN - isolated AI agent clone
+=============================
+
+START
+- Double-click the SUN shortcut on the Desktop, or run "Start SUN.cmd" in this folder.
+- Keep the SUN console window open while using SUN.
+- SUN uses http://127.0.0.1:3081 and opens its own browser tab.
+- AUTO AGENT uses http://127.0.0.1:3080. Both can run at the same time.
+
+WHERE SUN KEEPS ITS DATA
+- Messages and session logs: C:\Users\Selorm\Desktop\SUN\dsh-home\sessions
+- Settings, plugins and credentials: C:\Users\Selorm\Desktop\SUN\dsh-home
+- Agent workspace: C:\Users\Selorm\Desktop\SUN\Workspace
+- SUN starts with a fresh chat history. AUTO AGENT's history was not copied.
+
+WHAT WAS CLONED
+- Its own DSH engine copy: C:\Users\Selorm\Desktop\SUN\engine
+- Own profile named "sun": C:\Users\Selorm\Desktop\SUN\dsh-home\profiles\sun
+- Own plugins: SUN branding, web search, paste pin, light workspace style, MCP connector.
+- SUN's own browser session secret, browser tab title, favicon, and model display names.
+- Default model route: Arena - SUN / coding-router-preview.
+- User skills copied into C:\Users\Selorm\Desktop\SUN\dsh-home\skills.
+
+ISOLATION
+- AUTO AGENT's profile, engine, sessions, workspace, and files under
+  C:\Users\Selorm\Documents\Ai are untouched by SUN.
+- SUN uses a different port and a different DSH_HOME.
+- The optional SUN pool route still points at the local pool proxy on 127.0.0.1:18789;
+  the default Arena route does not use it.
+- The broken original @local/auto-agent-mcp-page reference was omitted from SUN.
+
+SUN WORKBENCH
+- Open the Workbench row in the SUN sidebar. The first tab is Shop.
+- Shop: lists popular MCP and CLI tools with Listed / Runs / Verified badges from
+  the SUN checker. FFmpeg, Git and uv are Verified on clean Windows runners
+  and can be installed into SUN's managed tools folder. Install verifies the pinned
+  SHA-256, unpacks into SUN's own folder, and runs a local fixture before reporting
+  Ready. Remove removes only SUN's managed copy.
+- MCP: imports the checker report from
+  C:\Users\Selorm\Desktop\SUN\workbench\sun-mcp-checker and can install curated
+  MCP connectors into the SUN profile. Microsoft Learn is the first working
+  one-click remote connector. Context7 is listed but its local installer is
+  intentionally disabled in this build.
+- CLI tools: shows FFmpeg and REA, records existing executable paths, and lets
+  the owner add a custom native executable. Registration does not run the tool.
+- Context: keeps a rebuildable structured archive in C:\Users\Selorm\Desktop\SUN\Context
+  and exposes bounded retrieval to models through sun_context_search and
+  sun_context_read. Full-text search uses SUN's local SQLite index.
+- Learning: runs the evidence -> reviewed pattern -> locally trained neural model
+  -> independent transfer -> published skill pipeline. Published skills are
+  written to SUN\dsh-home\skills and are readable by other SUN models.
+- The learning page requires owner review checkboxes for patterns, training data,
+  and transfer data. Models can add evidence, but cannot review or promote.
+
+CREDENTIALS
+- Model credentials are stored locally in SUN\dsh-home\.credentials.yaml.
+- Do not share this folder or the credentials file. It is not included in chat messages.

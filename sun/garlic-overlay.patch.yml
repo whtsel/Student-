@@ -1,0 +1,62 @@
+# Reversible Garlic 9B overlay for SUN.
+# Apply with `dsh --profile sun --port 3081 --patch <path-to-this-file>` or merge
+# into dsh-home/profiles/sun/cordis.patch.yml. Does not alter the Arena route;
+# switch back by removing the overlay.
+
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      ps4-garlic:
+        displayName: PS4 Garlic 9B (offline)
+        apiKeyEnv: PS4_GARLIC_API_KEY
+        api: openai-completions
+        baseURL: http://172.20.10.2:8080/v1
+        retryPolicy:
+          mode: normal
+          maxRetries: 6
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+          supportsUsageInStreaming: true
+          supportsFinishReason: true
+        models:
+          - id: Qwen3.5-9B
+            name: Qwen3.5-9B (PS4 Garlic)
+            contextWindow: 65536
+            maxTokens: 2048
+            input:
+              - text
+            reasoningEfforts: false
+
+- id: agent-default-model
+  name: '@deepseek-ai/dsh-agent-default-model'
+  config:
+    provider: ps4-garlic
+    model: Qwen3.5-9B
+
+# Mechanical output trimming before any summarization. Full results stay in the
+# JSONL session log; only what Garlic sees is shortened.
+- id: dsh-compaction-tool-result-pruner
+  name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+  config:
+    thresholdChars: 2400
+    headChars: 1500
+    tailChars: 600
+
+# Compact early (~16K tokens) using Garlic itself as the summarizer — no second
+# brain. An explicit headroomTokens is required for a 65K window.
+- id: dsh-compaction-basic
+  name: '@deepseek-ai/dsh-compaction-basic'
+  config:
+    modelPolicies:
+      - provider: ps4-garlic
+        model: Qwen3.5-9B
+        thresholdRatio: 0.25
+        headroomTokens: 8192
+        retainTokens: 8000
+        maxTokens: 2048
+
+- insert:
+    - id: sun-garlic-bridge
+      name: '@local/sun-garlic-bridge'
