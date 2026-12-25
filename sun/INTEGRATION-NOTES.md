@@ -107,9 +107,13 @@ The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
   and `/data/garlic_conv*`). Use `usage.prompt_tokens_details.cached_tokens`
   from SUN/API responses as the cache-health signal instead.
 - First live tool-calling task ("list files and read port/README.md") completed
-  in 4m 15s, with 59.3K tokens of usage. The high usage for a small task points
-  to SUN's full default tool schemas + workspace listing — reinforcing the need
-  for a slim, fixed toolset and `GarlicClient` capping/frozen prefix in the loop.
+  in 4m 15s, with 59.3K cumulative usage across its steps (cold start, full
+  tool schemas, workspace listing). Subsequent write/read task ("create
+  notes.txt and read it back") completed in **22s** with a live context of
+  **~15K tokens** — healthy, and inside the 16K compaction checkpoint target.
+  This suggests Garlic's tool-tip prefix cache is already doing its job during
+  short runs; `GarlicClient` remains valuable for long runs (no timeout,
+  /health single-flight, cached_tokens telemetry, output capping).
 
 ## Still to do
 
