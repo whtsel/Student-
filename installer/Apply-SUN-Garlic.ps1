@@ -63,7 +63,15 @@ if ($patchText -notmatch 'dsh-compaction-tool-result-pruner') {
         maxTokens: 2048
 '@
 }
+# Fixed standing persona so Garlic uses sun_garlic_ask / sun_garlic_status on
+# its own. Static text = byte-stable system prompt = prefix cache stays warm.
+$personaFile = Join-Path $UpdateRoot 'sun\garlic-persona.txt'
+if ((Test-Path $personaFile) -and ($patchText -notmatch 'dsh-system-prompt')) {
+  $personaLines = (Get-Content $personaFile -Raw).TrimEnd() -split "`r?`n" | ForEach-Object { '      ' + $_ }
+  $patchText += "`n`n- id: system-prompt`n  name: '@deepseek-ai/dsh-system-prompt'`n  config:`n    personaPrefix: |-`n" + ($personaLines -join "`n") + "`n"
+}
 [System.IO.File]::WriteAllText($homePatch, $patchText, (New-Object System.Text.UTF8Encoding($false)))
+if (Test-Path $personaFile) { Copy-Item $personaFile (Join-Path $SunRoot 'garlic-persona.txt') -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $SunRoot 'port') | Out-Null
 Copy-Item (Join-Path $UpdateRoot 'port\*') (Join-Path $SunRoot 'port') -Recurse -Force
 Copy-Tree (Join-Path $UpdateRoot 'sunping') (Join-Path $SunRoot 'sunping')

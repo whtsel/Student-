@@ -179,3 +179,8 @@ frequent outside help, so bounded external help tickets are **auto-approved**.
   SunPing, and Port Sync all running, the Garlic ↔ help loop needs no per-ticket
   manual copy or approval; kill switches are `sunping.stop`,
   `auto-approve.stop`, and `sync.stop`.
+- Standing persona (`sun/garlic-persona.txt`, applied via `dsh-system-prompt`
+  `personaPrefix`): Garlic calls `sun_garlic_ask` automatically whenever local
+  tools cannot finish, keeps working locally, and checks `sun_garlic_status` on
+  later steps — no per-task owner prompting. Static text is part of the frozen
+  system prefix, so Garlic's token-ID cache remains byte-stable.
