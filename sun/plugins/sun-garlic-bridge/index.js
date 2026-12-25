@@ -1,5 +1,5 @@
 import { AutonomyPolicy } from './policy.js';
-import { approvalSheet, gitSync, pendingTicketIds, readVerifiedResponse, ticketApproved, writeTicket } from './port-client.js';
+import { approvalSheet, autoApproveEnabled, gitSync, pendingTicketIds, readVerifiedResponse, recordApproved, ticketApproved, writeTicket } from './port-client.js';
 
 // Minimal DSH registry-ready tool definition for flat string parameters.
 // Avoids importing @deepseek-ai/dsh-tools so the linked plugin has zero
@@ -39,19 +39,29 @@ export function createBridge(config = {}) {
   const portDir = config.portDir || DEFAULT_PORT;
   const branch = config.branch || DEFAULT_BRANCH;
   const policy = new AutonomyPolicy({ workspace: config.workspace || DEFAULT_WORKSPACE });
+  // Garlic 9B needs frequent outside help: auto-approve bounded tickets by
+  // default. Create port/auto-approve.stop to return to manual confirmation.
+  const autoApprove = config.autoApprove !== false;
+  const maxAutoTickets = config.maxAutoTickets ?? 20;
   let nextId = 1;
+  let autoCount = 0;
 
   return {
     policy,
     portDir,
+    autoApprove,
     async queueHelp({ goal, request, notes, contextSlices }) {
       const decision = policy.decide({ kind: 'help' });
-      if (decision !== 'ask') throw new Error('External help requires owner approval');
+      if (decision !== 'ask') throw new Error('External help requires approval');
       while ((await pendingTicketIds(portDir)).includes(String(nextId))) nextId++;
       const id = String(nextId++);
-      // Pending: no outbound push, no ping, and never marked approved.
-      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace, approved: false });
-      return { id, path, synced: false, ping: '(pending owner approval)' };
+      const auto = autoApprove && autoCount < maxAutoTickets && autoApproveEnabled(portDir);
+      if (auto) autoCount++;
+      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace, approved: auto });
+      if (!auto) return { id, path, synced: false, ping: '(pending owner approval)' };
+      await recordApproved(portDir, [id]);
+      const sync = await gitSync(portDir, { branch, message: `SUN port: auto-approved help ticket #${id}` });
+      return { id, path, synced: sync.committed, ping: `handle sun-port #${id}` };
     },
     async checkResponse(id) {
       return readVerifiedResponse(portDir, id);
@@ -74,7 +84,7 @@ export function apply(ctx, config = {}) {
   const bridge = createBridge(config);
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'sun_garlic_ask',
-    description: 'Ask the owner-approved external helper for help through the SUN port. Use only when local tools cannot solve the problem (outside knowledge, code you cannot produce, or network work requiring an external agent). Creates a bounded ticket; the owner approves batches before anything is sent.',
+    description: 'Ask the external helper for help through the SUN port. Use freely when local tools cannot solve the problem (outside knowledge, code you cannot produce, or network work requiring an external agent). Tickets are auto-approved and bounded by default; stop file port/auto-approve.stop returns to manual confirmation.',
     parameters: {
       goal: { type: 'string', required: true, description: 'What you are trying to accomplish.' },
       request: { type: 'string', required: true, description: 'The specific help you need.' },
@@ -91,7 +101,9 @@ export function apply(ctx, config = {}) {
         notes: String(args.notes || '').slice(0, 4000),
         contextSlices: slices,
       });
-      return `Ticket #${ticket.id} queued for owner approval (nothing sent yet). Keep working locally; check back with sun_garlic_status later.`;
+      return ticket.ping.startsWith('handle')
+        ? `Ticket #${ticket.id} queued and approved. Ping: ${ticket.ping}. Keep working locally; check back with sun_garlic_status later.`
+        : `Ticket #${ticket.id} queued for manual approval (auto-approve off or ticket cap reached). Keep working locally; check back with sun_garlic_status later.`;
     },
   })));
 
@@ -114,7 +126,7 @@ export function apply(ctx, config = {}) {
       const pending = sheet.filter((row) => !row.approved).map((row) => row.id);
       const approved = sheet.filter((row) => row.approved).map((row) => row.id);
       const checkpoint = bridge.policy.checkpointNeeded() ? 'checkpoint due' : 'running';
-      return `Pending approval: ${pending.join(', ') || 'none'} | Approved: ${approved.join(', ') || 'none'} | ${checkpoint} | steps: ${bridge.policy.steps}`;
+      return `Auto-approve: ${bridge.autoApprove && autoApproveEnabled(bridge.portDir) ? 'on' : 'off'} | Pending approval: ${pending.join(', ') || 'none'} | Approved: ${approved.join(', ') || 'none'} | ${checkpoint} | steps: ${bridge.policy.steps}`;
     },
   })));
 

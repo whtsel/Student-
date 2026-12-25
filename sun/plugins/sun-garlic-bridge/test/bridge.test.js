@@ -5,8 +5,9 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GarlicClient, capText, stableStringify, stripReasoning } from '../garlic-client.js';
-import { approvalSheet, approveBatch, parseAnswer, pendingTicketIds, readVerifiedResponse, sha256, ticketApproved, writeTicket } from '../port-client.js';
+import { approvalSheet, approveBatch, autoApproveEnabled, parseAnswer, pendingTicketIds, readVerifiedResponse, sha256, ticketApproved, writeTicket } from '../port-client.js';
 import { AutonomyPolicy } from '../policy.js';
+import { createBridge } from '../index.js';
 
 test('canonical JSON and frozen prefix are stable', () => {
   assert.equal(
@@ -135,6 +136,23 @@ test('owner approval gate holds tickets pending until approveBatch', async () =>
   assert.equal(await ticketApproved(portDir, '7'), true);
   const batch = JSON.parse(await (await import('node:fs/promises')).readFile(join(portDir, 'approved-batch.json'), 'utf8'));
   assert.deepEqual(batch.ids, ['7']);
+});
+
+test('auto-approved help by default, bounded ticket cap, and kill switch', async () => {
+  const portDir = await mkdtemp(join(tmpdir(), 'sun-port-auto-'));
+  const bridge = createBridge({ portDir, autoApprove: true, maxAutoTickets: 1 });
+  const a = await bridge.queueHelp({ goal: 'first', request: 'need docs' });
+  assert.equal(a.ping, 'handle sun-port #1');
+  assert.equal(await ticketApproved(portDir, '1'), true);
+  const batch = JSON.parse(await (await import('node:fs/promises')).readFile(join(portDir, 'approved-batch.json'), 'utf8'));
+  assert.deepEqual(batch.ids, ['1']);
+  const b = await bridge.queueHelp({ goal: 'second', request: 'need code' });
+  assert.equal(b.ping, '(pending owner approval)', 'cap must force manual mode');
+  assert.equal(await ticketApproved(portDir, '2'), false);
+  await writeFile(join(portDir, 'auto-approve.stop'), '');
+  assert.equal(autoApproveEnabled(portDir), false);
+  const c = await createBridge({ portDir, autoApprove: true }).queueHelp({ goal: 'third', request: 'need info' });
+  assert.equal(c.ping, '(pending owner approval)', 'stop file must disable auto-approval');
 });
 
 test('autonomy tiers and checkpoint guardrails', () => {

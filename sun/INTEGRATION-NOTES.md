@@ -135,17 +135,27 @@ The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
   pasted PowerShell output. Split URL strings or use plain file copies; do not
   paste `[text](http://...)` into PowerShell.
 
-## Owner approval gate (implemented)
+## External help approval policy (auto-approve ON by default)
 
-- `writeTicket` creates `requests/<id>.md` with `Approved by owner: pending`.
-  `queueHelp` does **not** push to git and does not produce a ping yet.
-- Owner reviews exact requests with `powershell -File port\approve.ps1`
-  (approval sheet) and approves a batch with `-Approve 1,2`. That flips the
-  marker to `yes`, writes `port/approved-batch.json`, and best-effort pushes via
-  the local `whtsel/Student-` checkout.
-- `sunping/SunPing.ps1` refuses any `handle sun-port #<id>` whose ticket is not
-  in an owner-approved batch and marked `yes`.
-- 7/7 bridge tests pass, including the pending → approved gate.
+User reversed the manual-confirmation default on 2026-12-25: Garlic 9B needs
+frequent outside help, so bounded external help tickets are **auto-approved**.
+
+- `createBridge` has `autoApprove = true` and `maxAutoTickets = 20` per run.
+  `queueHelp` writes `requests/<id>.md` with `Approved by owner: yes`, records
+  the id in `approved-batch.json` (union of approved ids), best-effort pushes
+  via the local `whtsel/Student-` checkout, and returns
+  `handle sun-port #<id>` for SunPing.
+- Bounds remain: goal 1000 / request 4000 / notes 4000 / context 4000 chars,
+  no credentials in tickets, SunPing focus/idle/cooldown/allowlist + kill
+  switch `sunping.stop`.
+- Kill switch to manual mode: create `port\auto-approve.stop` or run
+  `powershell -File port\approve.ps1 -Auto off`. New tickets then stay
+  `Approved by owner: pending` until `-Approve <id>` / `-ApproveAll`.
+  `-Auto on` resumes auto-approval. `approve.ps1` with no args prints the
+  exact request sheet at any time.
+- `sunping/SunPing.ps1` still refuses any `handle sun-port #<id>` not listed
+  in `approved-batch.json` and marked `yes`.
+- 8/8 bridge tests pass, covering auto-approval, ticket cap, and kill switch.
 
 ## Still to do
 

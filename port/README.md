@@ -6,10 +6,17 @@ directory is the port. Everything here is plain UTF-8 text or attached files.
 
 ## Flow
 
-1. Garlic calls `sun_garlic_ask` → SUN queues the request as `Approved by owner: pending`. Nothing is sent.
-2. Owner reviews the exact requests with `powershell -File port\approve.ps1` (approval sheet).
-3. Owner confirms a batch: `powershell -File port\approve.ps1 -Approve 1,2`. Only then is the ticket marked `yes`, recorded in `approved-batch.json`, and best-effort pushed through the GitHub-backed port.
-4. Owner sends one short ping in Arena (`handle sun-port #<id>`); SunPing refuses unapproved ticket IDs.
+Auto-approval is **ON by default** because Garlic 9B needs frequent outside help.
+
+1. Garlic calls `sun_garlic_ask` → SUN writes a bounded ticket marked `Approved by owner: yes`, records it in `approved-batch.json`, and best-effort pushes through the GitHub-backed port.
+2. Owner sends one short ping in Arena (`handle sun-port #<id>`); SunPing allows approved IDs only, with focus/idle/cooldown checks.
+3. Helper answers and uploads bounded code files to `port/responses/<id>/`.
+4. SUN verifies the `sha256` bundle hash and returns only the short summary + file paths to Garlic.
+
+Kill switch / manual mode:
+- `powershell -File port\approve.ps1 -Auto off` creates `port\auto-approve.stop`; new tickets then stay `Approved by owner: pending` until `-Approve <id>` or `-ApproveAll`.
+- `powershell -File port\approve.ps1 -Auto on` resumes auto-approval.
+- `port\sunping.stop` stops SunPing typing; `port\approve.ps1` with no arguments prints the exact request sheet at any time.
 5. Arena helper reads the ticket, does the work, and pushes
    `port/responses/<id>/answer.md` + any code files.
 6. SUN polls `port/responses/<id>/`, verifies `sha256`, stages a diff for owner

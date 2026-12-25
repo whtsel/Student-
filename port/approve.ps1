@@ -1,23 +1,40 @@
 <#
 .SYNOPSIS
-  Owner approval gate for the SUN <-> Arena help port.
+  SUN <-> Arena help port control. Auto-approval is ON by default.
 
   No arguments: print the approval sheet with every exact Garlic request.
-  -Approve 1,2: approve that batch, write approved-batch.json (SunPing reads it),
-                and best-effort push through the GitHub-backed port.
+  -Auto off: create auto-approve.stop (new tickets require manual approval).
+  -Auto on: remove auto-approve.stop (resume auto-approval).
+  -Approve 1,2 / -ApproveAll: approve tickets queued while auto was off.
+  -Approve 1,2 also writes approved-batch.json (SunPing reads it) and pushes
+  best-effort through the GitHub-backed port.
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1
-  powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1 -Approve 1,2
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1 -Auto off
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1 -Auto on
 #>
 param(
   [string[]]$Approve = @(),
   [switch]$ApproveAll,
+  [ValidateSet('on','off')][string]$Auto,
   [string]$PortDir = $PSScriptRoot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+$stopFile = Join-Path $PortDir 'auto-approve.stop'
+if ($Auto -eq 'off') {
+  New-Item -ItemType File -Force -Path $stopFile | Out-Null
+  Write-Output 'Auto-approve OFF: new help tickets will wait for manual approval.'
+  exit 0
+}
+if ($Auto -eq 'on') {
+  if (Test-Path $stopFile) { Remove-Item $stopFile -Force }
+  Write-Output 'Auto-approve ON: bounded help tickets are approved and eligible for SunPing.'
+  exit 0
+}
 
 $reqDir = Join-Path $PortDir 'requests'
 if (-not (Test-Path $reqDir)) {
