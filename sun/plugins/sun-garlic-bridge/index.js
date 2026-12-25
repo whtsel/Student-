@@ -1,6 +1,31 @@
-import { defineTool } from '@deepseek-ai/dsh-tools';
 import { AutonomyPolicy } from './policy.js';
 import { gitSync, pendingTicketIds, readVerifiedResponse, writeTicket } from './port-client.js';
+
+// Minimal DSH registry-ready tool definition for flat string parameters.
+// Avoids importing @deepseek-ai/dsh-tools so the linked plugin has zero
+// external module-resolution requirements.
+function defineTool(options) {
+  const properties = {};
+  const required = [];
+  for (const [key, spec] of Object.entries(options.parameters || {})) {
+    const { required: isRequired, ...schema } = spec;
+    properties[key] = schema;
+    if (isRequired) required.push(key);
+  }
+  return {
+    name: options.name,
+    description: options.description,
+    parameters: { type: 'object', properties, ...(required.length ? { required } : {}) },
+    output: {
+      schema: options.output.schema,
+      render(args, value) {
+        return typeof value === 'string' ? [{ type: 'text', text: value }] : options.output.render(args, value);
+      },
+    },
+    timeoutMs: options.timeoutMs,
+    execute: options.execute,
+  };
+}
 
 export const name = 'sun-garlic-bridge';
 export const inject = ['tools'];
