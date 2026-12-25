@@ -57,6 +57,5 @@
         retainTokens: 8000
         maxTokens: 2048
 
-- insert:
-    - id: sun-garlic-bridge
-      name: '@local/sun-garlic-bridge'
+# sun-garlic-bridge itself is inserted by its own bundle patch when listed in
+# dsh.profile.bundles (see sun/plugins/sun-garlic-bridge/README.md).

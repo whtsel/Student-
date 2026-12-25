@@ -5,12 +5,14 @@ import { gitSync, pendingTicketIds, readVerifiedResponse, writeTicket } from './
 export const name = 'sun-garlic-bridge';
 export const inject = ['tools'];
 
-const DEFAULT_PORT = 'C:\\Users\\Selorm\\Desktop\\SUN\\port';
+// port/ lives in the Student- git checkout so gitSync can commit and push tickets.
+const DEFAULT_PORT = 'C:\\Users\\Selorm\\Desktop\\Student-\\port';
 const DEFAULT_WORKSPACE = 'C:\\Users\\Selorm\\Desktop\\SUN\\Workspace';
+const DEFAULT_BRANCH = 'arena/f87fb875-student';
 
 export function createBridge(config = {}) {
   const portDir = config.portDir || DEFAULT_PORT;
-  const branch = config.branch || 'arena/f87fb875-student';
+  const branch = config.branch || DEFAULT_BRANCH;
   const policy = new AutonomyPolicy({ workspace: config.workspace || DEFAULT_WORKSPACE });
   let nextId = 1;
 

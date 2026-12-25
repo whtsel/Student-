@@ -38,6 +38,10 @@ routed model (Garlic itself), so no second model is introduced.
 5. Start SUN with `Start SUN.cmd` and select `PS4 Garlic 9B (offline)`.
    Keep the PS4's own chat/keyboard/voice/Python untouched during a run.
 
+The bridge defaults `portDir` to `C:\Users\Selorm\Desktop\Student-\port` and
+`branch` to `arena/f87fb875-student`, matching a checkout of this repo. If your
+checkout or branch differs, pass `portDir` / `branch` in the plugin config.
+
 ## Test
 
 `node --test sun/plugins/sun-garlic-bridge/test/bridge.test.js`
