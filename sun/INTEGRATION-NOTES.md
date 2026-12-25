@@ -115,9 +115,41 @@ The pieces DSH does not provide out of the box for a slow offline PS4 endpoint:
   short runs; `GarlicClient` remains valuable for long runs (no timeout,
   /health single-flight, cached_tokens telemetry, output capping).
 
+## Live bridge registration and port test (2026-12-25)
+
+- Two issues kept `sun_garlic_ask`/`sun_garlic_status` from registering:
+  1. Our plugin imported `@deepseek-ai/dsh-tools` but had no resolvable
+     `node_modules` of its own. Fixed by shipping a local minimal `defineTool`
+     covering flat string parameters (zero external imports).
+  2. Cordis loads plugins through an exported **`apply(ctx)`** function; our
+     plugin exported `register(ctx)`, so it never registered. Fixed.
+- After restarting SUN (`Start SUN.cmd`), Garlic called `sun_garlic_status` and
+  got `Tickets: none | running | steps: 0` (3m 37s cold, 29.6K usage).
+- Garlic called `sun_garlic_ask` to queue test ticket `#1` in 13s (30.2K usage),
+  confirming the bridge tool schema works through Garlic's API.
+- Helper prepared `port/responses/1/answer.md` + `port-info.txt` with deterministic
+  `sha256` bundle hash; Garlic called `sun_garlic_status` with `ticket_id "1"` and
+  received `DONE #1`, the verified summary, and `files: port-info.txt` in 14s.
+  End-to-end Garlic → SUN → port → helper → verified bounded result works.
+- Observed chat-UI linkification corrupts pasted URLs and even filenames shown in
+  pasted PowerShell output. Split URL strings or use plain file copies; do not
+  paste `[text](http://...)` into PowerShell.
+
+## Owner approval gate (implemented)
+
+- `writeTicket` creates `requests/<id>.md` with `Approved by owner: pending`.
+  `queueHelp` does **not** push to git and does not produce a ping yet.
+- Owner reviews exact requests with `powershell -File port\approve.ps1`
+  (approval sheet) and approves a batch with `-Approve 1,2`. That flips the
+  marker to `yes`, writes `port/approved-batch.json`, and best-effort pushes via
+  the local `whtsel/Student-` checkout.
+- `sunping/SunPing.ps1` refuses any `handle sun-port #<id>` whose ticket is not
+  in an owner-approved batch and marked `yes`.
+- 7/7 bridge tests pass, including the pending → approved gate.
+
 ## Still to do
 
-- Apply/test on the Windows laptop with the real `engine/node_modules` installed
-  and `DSH_HOME` pointing at `SUN/dsh-home`.
-- Live PS4 test (10.173.225.98:8080) measuring `cached_tokens` and step times.
-- SunPing tray helper (optional, human-pace auto-ping into Arena chat).
+- Slim the toolset exposed to Garlic API requests to the fixed coarse tools and
+  wire `GarlicClient` frozen-prefix transport into the live run loop.
+- Live `cached_tokens` telemetry on a long multi-step run.
+- SunPing focus/typing test with an approved batch.

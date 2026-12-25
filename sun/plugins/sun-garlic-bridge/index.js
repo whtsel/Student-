@@ -1,5 +1,5 @@
 import { AutonomyPolicy } from './policy.js';
-import { gitSync, pendingTicketIds, readVerifiedResponse, writeTicket } from './port-client.js';
+import { approvalSheet, gitSync, pendingTicketIds, readVerifiedResponse, ticketApproved, writeTicket } from './port-client.js';
 
 // Minimal DSH registry-ready tool definition for flat string parameters.
 // Avoids importing @deepseek-ai/dsh-tools so the linked plugin has zero
@@ -49,12 +49,22 @@ export function createBridge(config = {}) {
       if (decision !== 'ask') throw new Error('External help requires owner approval');
       while ((await pendingTicketIds(portDir)).includes(String(nextId))) nextId++;
       const id = String(nextId++);
-      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace });
-      const sync = await gitSync(portDir, { branch, message: `SUN port: open help ticket #${id}` });
-      return { id, path, synced: sync.committed, ping: `handle sun-port #${id}` };
+      // Pending: no outbound push, no ping, and never marked approved.
+      const path = await writeTicket(portDir, { id, goal, request, notes, contextSlices, workspace: policy.workspace, approved: false });
+      return { id, path, synced: false, ping: '(pending owner approval)' };
     },
     async checkResponse(id) {
       return readVerifiedResponse(portDir, id);
+    },
+    async sheet() {
+      return approvalSheet(portDir);
+    },
+    async pushApproved() {
+      // Best-effort GitHub-backed sync, only for tickets the owner approved.
+      return gitSync(portDir, { branch, message: 'SUN port: approved help batch' });
+    },
+    async approved(id) {
+      return ticketApproved(portDir, id);
     },
   };
 }
@@ -81,7 +91,7 @@ export function apply(ctx, config = {}) {
         notes: String(args.notes || '').slice(0, 4000),
         contextSlices: slices,
       });
-      return `Ticket #${ticket.id} queued for owner approval. Ping: ${ticket.ping}. Keep working locally; check back with sun_garlic_status later.`;
+      return `Ticket #${ticket.id} queued for owner approval (nothing sent yet). Keep working locally; check back with sun_garlic_status later.`;
     },
   })));
 
@@ -100,9 +110,11 @@ export function apply(ctx, config = {}) {
         if (!response.verified) return `Ticket #${args.ticket_id}: response hash mismatch — do not trust it.`;
         return `DONE #${response.id}\nsummary: ${response.summary}\nfiles: ${response.files.join(', ')}`;
       }
-      const ids = await pendingTicketIds(bridge.portDir);
+      const sheet = await bridge.sheet();
+      const pending = sheet.filter((row) => !row.approved).map((row) => row.id);
+      const approved = sheet.filter((row) => row.approved).map((row) => row.id);
       const checkpoint = bridge.policy.checkpointNeeded() ? 'checkpoint due' : 'running';
-      return `Tickets: ${ids.join(', ') || 'none'} | ${checkpoint} | steps: ${bridge.policy.steps}`;
+      return `Pending approval: ${pending.join(', ') || 'none'} | Approved: ${approved.join(', ') || 'none'} | ${checkpoint} | steps: ${bridge.policy.steps}`;
     },
   })));
 

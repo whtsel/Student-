@@ -11,7 +11,8 @@ param(
   [string]$WindowTitle = 'Arena',
   [int]$IdleSeconds = 10,
   [int]$CooldownMinutes = 15,
-  [string]$StateFile = (Join-Path $PSScriptRoot 'sunping-state.json')
+  [string]$StateFile = (Join-Path $PSScriptRoot 'sunping-state.json'),
+  [string]$PortDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'port')
 )
 
 Set-StrictMode -Version Latest
@@ -23,8 +24,28 @@ if (-not $Enable) {
 }
 
 # Strict allowlist: ticket numbers only, never question text or secrets.
-if ($Message -notmatch '^handle sun-port #\d+(-\d+)?$') {
+if ($Message -match '^handle sun-port #(?<id>\d+)(-\d+)?$') {
+  $ticketId = $Matches['id']
+} else {
   throw 'SunPing rejects messages outside the allowlist: "handle sun-port #<id>".'
+}
+
+# Only fire for tickets the owner explicitly approved in a batch.
+$approved = $false
+$batchPath = Join-Path $PortDir 'approved-batch.json'
+if (Test-Path $batchPath) {
+  try {
+    $batch = Get-Content $batchPath -Raw | ConvertFrom-Json
+    $approved = @($batch.ids | ForEach-Object { [string]$_ }) -contains $ticketId
+  } catch { $approved = $false }
+}
+$ticketPath = Join-Path $PortDir ('requests\' + $ticketId + '.md')
+if ($approved -and (Test-Path $ticketPath)) {
+  $approved = [bool]((Get-Content $ticketPath -Raw) -match '(?m)^Approved by owner: yes\s*$')
+}
+if (-not $approved) {
+  Write-Output "SunPing refused: ticket #$ticketId is not in an owner-approved batch. Run port\approve.ps1 to review and approve."
+  exit 3
 }
 
 if (Test-Path (Join-Path $PSScriptRoot 'sunping.stop')) {

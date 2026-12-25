@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GarlicClient, capText, stableStringify, stripReasoning } from '../garlic-client.js';
-import { parseAnswer, pendingTicketIds, readVerifiedResponse, sha256, writeTicket } from '../port-client.js';
+import { approvalSheet, approveBatch, parseAnswer, pendingTicketIds, readVerifiedResponse, sha256, ticketApproved, writeTicket } from '../port-client.js';
 import { AutonomyPolicy } from '../policy.js';
 
 test('canonical JSON and frozen prefix are stable', () => {
@@ -121,6 +121,20 @@ test('port ticket and verified response contract', async () => {
   await writeFile(join(respDir, 'answer.md'), `DONE 42\nsha256:${'0'.repeat(64)}\nsummary: bad\n`);
   const bad = await readVerifiedResponse(portDir, '42');
   assert.equal(bad.verified, false);
+});
+
+test('owner approval gate holds tickets pending until approveBatch', async () => {
+  const portDir = await mkdtemp(join(tmpdir(), 'sun-port-gate-'));
+  await writeTicket(portDir, { id: '7', goal: 'verify gate', request: 'exact ask', approved: false });
+  assert.equal(await ticketApproved(portDir, '7'), false);
+  const before = await approvalSheet(portDir);
+  assert.equal(before.length, 1);
+  assert.equal(before[0].approved, false);
+  assert.match(before[0].text, /Approved by owner: pending/);
+  assert.deepEqual(await approveBatch(portDir, ['7', '999']), ['7']);
+  assert.equal(await ticketApproved(portDir, '7'), true);
+  const batch = JSON.parse(await (await import('node:fs/promises')).readFile(join(portDir, 'approved-batch.json'), 'utf8'));
+  assert.deepEqual(batch.ids, ['7']);
 });
 
 test('autonomy tiers and checkpoint guardrails', () => {

@@ -1,0 +1,97 @@
+<#
+.SYNOPSIS
+  Owner approval gate for the SUN <-> Arena help port.
+
+  No arguments: print the approval sheet with every exact Garlic request.
+  -Approve 1,2: approve that batch, write approved-batch.json (SunPing reads it),
+                and best-effort push through the GitHub-backed port.
+
+.EXAMPLE
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\approve.ps1 -Approve 1,2
+#>
+param(
+  [string[]]$Approve = @(),
+  [string]$PortDir = $PSScriptRoot
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$reqDir = Join-Path $PortDir 'requests'
+if (-not (Test-Path $reqDir)) {
+  Write-Output 'Approval sheet: no tickets queued.'
+  exit 0
+}
+
+function Get-Ticket([string]$Id) {
+  $path = Join-Path $reqDir ($Id + '.md')
+  if (-not (Test-Path $path)) { return $null }
+  return Get-Content $path -Raw
+}
+
+$tickets = Get-ChildItem $reqDir -Filter '*.md' -File |
+  Where-Object { $_.BaseName -match '^\d+$' } |
+  Sort-Object { [int]$_.BaseName }
+
+Write-Output '=== SUN help port: owner approval sheet ==='
+$allApproved = @()
+foreach ($f in $tickets) {
+  $raw = Get-Content $f.FullName -Raw
+  $approved = [bool]($raw -match '(?m)^Approved by owner: yes\s*$')
+  $goal = if ($raw -match '(?m)^Goal: (.*)$') { $Matches[1] } else { '' }
+  $request = if ($raw -match '(?m)^Garlic request: (.*)$') { $Matches[1] } else { '' }
+  $status = if ($approved) { 'APPROVED' } else { 'PENDING' }
+  Write-Output ''
+  Write-Output ("#{0} [{1}] {2}" -f $f.BaseName, $status, $goal)
+  Write-Output ("  Exact Garlic request: {0}" -f $request)
+  if ($approved) { $allApproved += $f.BaseName }
+}
+Write-Output ''
+
+$newlyApproved = @()
+foreach ($id in $Approve) {
+  $id = $id.Trim()
+  if ($id -notmatch '^\d+$') { Write-Warning "Ignoring invalid ticket id '$id'."; continue }
+  $raw = Get-Ticket $id
+  if ($null -eq $raw) { Write-Warning "Ticket #$id not found."; continue }
+  if ($raw -match '(?m)^Approved by owner: yes\s*$') { continue }
+  $updated = $raw -replace '(?m)^Approved by owner: pending\s*$', 'Approved by owner: yes'
+  if ($updated -eq $raw) { Write-Warning "Ticket #$id has no pending marker; not approving."; continue }
+  [System.IO.File]::WriteAllText((Join-Path $reqDir ($id + '.md')), $updated, (New-Object System.Text.UTF8Encoding($false)))
+  $newlyApproved += $id
+  $allApproved += $id
+  Write-Output "Approved ticket #$id"
+}
+
+if ($newlyApproved.Count -gt 0) {
+  $allApproved = @($allApproved | Select-Object -Unique | Sort-Object { [int]$_ })
+  $batch = [ordered]@{ ids = $allApproved; updated = (Get-Date).ToString('o') }
+  $batchPath = Join-Path $PortDir 'approved-batch.json'
+  $batch | ConvertTo-Json -Depth 4 | Set-Content $batchPath -Encoding UTF8
+
+  # Best-effort GitHub-backed sync, strictly inside a whtsel/Student- checkout.
+  $repoRoot = Split-Path -Parent $PortDir
+  try {
+    $inside = & git -C $repoRoot rev-parse --is-inside-work-tree 2>$null
+    $remote = & git -C $repoRoot remote get-url origin 2>$null
+    if ($inside.Trim() -eq 'true' -and $remote -match 'whtsel/Student-(\.git)?\s*$') {
+      & git -C $repoRoot add port | Out-Null
+      $staged = & git -C $repoRoot diff --cached --name-only
+      if ($staged.Trim()) {
+        & git -C $repoRoot commit -m ("SUN port: approve help batch " + ($newlyApproved -join ',')) | Out-Null
+        & git -C $repoRoot push origin 'HEAD:arena/f87fb875-student' | Out-Null
+        Write-Output 'Approved batch pushed to whtsel/Student-.'
+      }
+    }
+  } catch {
+    Write-Output ('Git sync skipped: ' + $_.Exception.Message)
+  }
+
+  Write-Output ''
+  Write-Output 'Allowed SunPing messages (approved tickets only):'
+  foreach ($id in $newlyApproved) {
+    $resp = Join-Path $PortDir ('responses\' + $id + '\answer.md')
+    if (-not (Test-Path $resp)) { Write-Output ("  handle sun-port #{0}" -f $id) }
+  }
+}

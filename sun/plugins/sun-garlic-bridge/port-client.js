@@ -14,7 +14,7 @@ export function renderTicket(ticket) {
   return [
     `ID: ${ticket.id}`,
     `Created: ${ticket.created || new Date().toISOString()}`,
-    'Approved by owner: yes',
+    `Approved by owner: ${ticket.approved ? 'yes' : 'pending'}`,
     `Model: ${ticket.model || 'Garlic 9B (PS4)'}`,
     `Goal: ${ticket.goal || ''}`,
     `Garlic request: ${ticket.request || ''}`,
@@ -41,6 +41,46 @@ export async function pendingTicketIds(portDir) {
 
 export function sha256(content) {
   return createHash('sha256').update(content).digest('hex');
+}
+
+// Owner approval gate: a ticket is never marked approved or sent until the
+// owner reviews the batch and calls approveBatch().
+export async function ticketApproved(portDir, id) {
+  try {
+    const raw = await readFile(join(portDir, 'requests', `${String(id)}.md`), 'utf8');
+    return /^Approved by owner: yes\s*$/m.test(raw);
+  } catch { return false; }
+}
+
+export async function approvalSheet(portDir) {
+  const ids = await pendingTicketIds(portDir);
+  const rows = [];
+  for (const id of ids) {
+    const [raw, approved] = await Promise.all([
+      readFile(join(portDir, 'requests', `${id}.md`), 'utf8'),
+      ticketApproved(portDir, id),
+    ]);
+    rows.push({ id, approved, text: raw });
+  }
+  return rows;
+}
+
+export async function approveBatch(portDir, ids) {
+  const wanted = ids.map(String).filter((id) => /^\d+$/.test(id));
+  const approved = [];
+  for (const id of wanted) {
+    const path = join(portDir, 'requests', `${id}.md`);
+    let raw;
+    try { raw = await readFile(path, 'utf8'); } catch { continue; }
+    if (!/^Approved by owner: pending\s*$/m.test(raw)) continue;
+    await writeFile(path, raw.replace(/^Approved by owner: pending\s*$/m, 'Approved by owner: yes'), 'utf8');
+    approved.push(id);
+  }
+  if (approved.length) {
+    await writeFile(join(portDir, 'approved-batch.json'),
+      JSON.stringify({ ids: approved, updated: new Date().toISOString() }, null, 2) + '\n', 'utf8');
+  }
+  return approved;
 }
 
 // Hash the response bundle deterministically: sorted relative file paths + file hashes.
