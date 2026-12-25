@@ -28,8 +28,35 @@ function Copy-Tree($From, $To) {
 Write-Host '[1/5] Copying sun-garlic-bridge plugin...'
 Copy-Tree (Join-Path $UpdateRoot 'sun\plugins\sun-garlic-bridge') (Join-Path $SunRoot 'plugins\sun-garlic-bridge')
 
-Write-Host '[2/5] Copying Garlic overlay, port, SunPing and notes...'
-Copy-Item (Join-Path $UpdateRoot 'sun\garlic-overlay.patch.yml') (Join-Path $SunRoot 'garlic-overlay.patch.yml') -Force
+Write-Host '[2/5] Merging Garlic settings into profile cordis.patch.yml, copying port and notes...'
+$homePatch = Join-Path $SunRoot 'dsh-home\profiles\sun\cordis.patch.yml'
+$patchText = Get-Content $homePatch -Raw
+$patchText = $patchText -replace '172\.20\.10\.2', '10.173.225.98'
+$patchText = $patchText -replace '(?m)^(\s*provider: )google\s*$', '${1}ps4-garlic'
+$patchText = $patchText -replace '(?m)^(\s*model: )gemini-2\.5-flash\s*$', '${1}Qwen3.5-9B'
+if ($patchText -notmatch 'dsh-compaction-tool-result-pruner') {
+  $patchText += @'
+
+- id: dsh-compaction-tool-result-pruner
+  name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+  config:
+    thresholdChars: 2400
+    headChars: 1500
+    tailChars: 600
+
+- id: dsh-compaction-basic
+  name: '@deepseek-ai/dsh-compaction-basic'
+  config:
+    modelPolicies:
+      - provider: ps4-garlic
+        model: Qwen3.5-9B
+        thresholdRatio: 0.25
+        headroomTokens: 8192
+        retainTokens: 8000
+        maxTokens: 2048
+'@
+}
+[System.IO.File]::WriteAllText($homePatch, $patchText, (New-Object System.Text.UTF8Encoding($false)))
 New-Item -ItemType Directory -Force -Path (Join-Path $SunRoot 'port') | Out-Null
 Copy-Item (Join-Path $UpdateRoot 'port\*') (Join-Path $SunRoot 'port') -Recurse -Force
 Copy-Tree (Join-Path $UpdateRoot 'sunping') (Join-Path $SunRoot 'sunping')
@@ -60,7 +87,7 @@ for %%V in (DSH_PROFILE_DIR DSH_SESSION_ID DSH_WEB_URL DSH_SHELL AUTO_AGENT_POOL
 cd /d "%SUN_ROOT%Workspace"
 echo Starting SUN with Garlic 9B overlay on http://127.0.0.1:3081 ...
 echo Keep this window open while using SUN.
-call "%SUN_ROOT%engine\node_modules\.bin\dsh.cmd" --profile sun --port 3081 --patch "%SUN_ROOT%garlic-overlay.patch.yml"
+call "%SUN_ROOT%engine\node_modules\.bin\dsh.cmd" --profile sun --port 3081
 if errorlevel 1 (
   echo.
   echo [ERROR] SUN could not start. Check the console output above.
