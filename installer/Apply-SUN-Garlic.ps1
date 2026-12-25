@@ -72,6 +72,8 @@ endlocal
 
 Write-Host '[5/5] Linking profile dependencies (best effort)...'
 try {
+  $env:DSH_HOME = Join-Path $SunRoot 'dsh-home'
+  $env:DSH_PROFILE = 'sun'
   & $dshCmd plugin --profile sun install
 } catch {
   Write-Warning "Profile dependency install did not finish: $($_.Exception.Message)"
