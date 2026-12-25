@@ -4,11 +4,15 @@
   Run Install-Garlic.cmd (or this script) after extracting the update zip.
 #>
 param(
-  [string]$SunRoot = 'C:\Users\Selorm\Desktop\SUN'
+  [string]$SunRoot = 'C:\Users\Selorm\Desktop\SUN',
+  [string]$UpdateRoot = ''
 )
 
 $ErrorActionPreference = 'Stop'
-$UpdateRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $UpdateRoot) {
+  # Script lives in <update-root>\installer\, so the package root is its parent.
+  $UpdateRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+}
 $dshCmd = Join-Path $SunRoot 'engine\node_modules\.bin\dsh.cmd'
 
 if (-not (Test-Path $dshCmd)) {
